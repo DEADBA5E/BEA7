@@ -215,6 +215,7 @@ func TestCompose(t *testing.T) {
 			name    string
 		}{
 			{backend.Beats, "beats"},
+			{backend.Decode, "decode"},
 			{backend.Key, "key"},
 			{backend.Loudness, "loudness"},
 		} {

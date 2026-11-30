@@ -306,6 +306,7 @@ github.com/DEADBA5E/DEADBEA7/backend_test
       version
     cancel
       beats
+      decode
       key
       loudness
     decoder

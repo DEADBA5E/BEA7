@@ -181,7 +181,7 @@ func (run *composedRun) fileHash() (string, error) {
 func stage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, error), inputs ...any) (T, error) {
 	v, err := runStage(run, s, call, inputs)
 	if err != nil {
-		run.fail(errors.Wrap(err, s.String()))
+		run.fail(err)
 	}
 	return v, err
 }
@@ -191,7 +191,7 @@ func runStage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, er
 	b := run.c.backend(s)
 	key, err := run.cacheKey(b, s, inputs)
 	if err != nil {
-		return zero, err
+		return zero, errors.Wrap(err, "cache key")
 	}
 	var hit struct{ V T }
 	if key != "" && run.c.cache.get(key, &hit) {
@@ -199,13 +199,13 @@ func runStage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, er
 	}
 	a, err := run.decode()
 	if err != nil {
-		return zero, err
+		return zero, errors.Wrap(err, Decode.String())
 	}
 	st := b.(Stager)
 	run.uses(st)
 	v, err := call(st, a)
 	if err != nil {
-		return zero, err
+		return zero, errors.Wrap(err, s.String())
 	}
 	if key != "" {
 		run.c.cache.put(key, struct{ V T }{v})
