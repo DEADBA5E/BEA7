@@ -10,28 +10,6 @@ import (
 
 var qButter = float64(math.Float32frombits(0x3F3504F3))
 
-// ! PcmReaderTemplate<Float2>::getStreamAt @102877c80 and CBeatAnalyzeThread::getStreamAt @1001570b4
-func ToInt16Scale(x float32) int16 {
-	v := float32(x * 32768.0)
-	switch {
-	case v != v:
-		return -32768
-	case v > 32767.0:
-		return 32767
-	case v < -32768.0:
-		return -32768
-	}
-	return int16(fp.Fcvtzs32(float64(v)))
-}
-
-func InterleaveInt16(L, R []float32) []int16 {
-	out := make([]int16, 2*len(L))
-	for i := range L {
-		out[2*i], out[2*i+1] = ToInt16Scale(L[i]), ToInt16Scale(R[i])
-	}
-	return out
-}
-
 func AnalyzerMono(pcm []int16, total int32) []float32 {
 	m := make([]float32, total)
 	for i := range m {

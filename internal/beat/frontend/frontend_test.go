@@ -128,26 +128,6 @@ func TestSamples(t *testing.T) {
 			})
 		}
 	})
-	t.Run("int16", func(t *testing.T) {
-		for _, tc := range []struct {
-			name string
-			want int16
-			x    float32
-		}{
-			{name: "nan", want: -32768, x: float32(math.NaN())},
-			{name: "clip-high", want: 32767, x: 1.5},
-			{name: "clip-low", want: -32768, x: -1.5},
-			{name: "truncate", want: -32767, x: -0.99999},
-			{name: "one", want: 32767, x: 1},
-			{name: "half", want: 16384, x: 0.5},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				if got := ToInt16Scale([]float32{tc.x}); got[0] != tc.want {
-					t.Errorf("got %d, want %d", got[0], tc.want)
-				}
-			})
-		}
-	})
 }
 
 func TestWired(t *testing.T) {

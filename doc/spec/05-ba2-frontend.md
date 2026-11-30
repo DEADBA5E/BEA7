@@ -52,7 +52,8 @@ It then converts back with `scvtf` (int16 → f32, no scale; 8-lane NEON and sca
 identical). **The floats that reach SetSample are therefore integers in int16 scale.** For MP3
 input the reader's floats are `int16/32768`, so this round trip is exact and gives back the
 decoder's int16 samples. Mono files have L = R.
-`ba2.ToInt16Scale` / `ba2.FrontEnd` implement this. Only samples `[0, total)`,
+`pcm.Sample` / `pcm.Interleave` (`internal/audio/pcm`, shared with key and cue) and `ba2.FrontEnd`
+implement this. Only samples `[0, total)`,
 with `total = len−1`, are ever fed.
 
 ## 2b. The legacy PCM feed is the same timeline as the ML reader (audit, 2026-11) [V]+[E]

@@ -2,7 +2,8 @@
 
 Scope: everything inside `madmom::analyze` up to the `madmom::downbeat_tracking` call, plus the
 decoder (`rbxfrm::PcmReaderTemplate<Float2>` → `rbxfrm::FileReadMp3` → bundled libmpg123).
-Implementation: `internal/beat/frontend` (analysis window, mono mix, chunk plan, int16 scaling),
+Implementation: `internal/beat/frontend` (analysis window, mono mix, chunk plan),
+`internal/audio/pcm` (the reader's int16 stream, shared with the legacy beat analysis and key),
 `internal/beat/beatnet` (the model, 12-model-numerics.md), `internal/assets` (model files, §8);
 decoding lives in `internal/audio` (08-mpg123.md, 13-aac.md).
 

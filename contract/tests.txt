@@ -128,6 +128,34 @@ github.com/DEADBA5E/DEADBEA7/internal/audio/mpg123_test
       The_Rapture_-_12_-_Sister_Saviour_Blackstrobe_Remix
       Thievery_Corporation_-_08_-_DC_3000
       Zap_Mama_-_03_-_Wadidyusay
+github.com/DEADBA5E/DEADBEA7/internal/audio/pcm
+  TestDecodeFile
+    errors
+      extension
+      missing-flac
+      missing-mp3
+  TestFromFloat
+    layout
+      mono
+      stereo
+  TestSample
+    recorded
+      scale
+    values
+      clip
+      half
+      half-lsb
+      inf
+      lsb
+      minus-1.5-lsb
+      minus-clip
+      minus-inf
+      minus-lsb
+      minus-one
+      nan
+      one
+      truncate
+      zero
 github.com/DEADBA5E/DEADBEA7/internal/audio/resample
   TestDecodeRate
     rates
@@ -173,22 +201,6 @@ github.com/DEADBA5E/DEADBEA7/internal/beat/ba2
       32000
       44100
       48000
-    scale
-      clip
-      half
-      half-lsb
-      inf
-      lsb
-      minus-1.5-lsb
-      minus-clip
-      minus-inf
-      minus-lsb
-      minus-one
-      nan
-      one
-      zero
-    scale-dump [slow]
-      scale
     streaming [slow]
       click120_44k
       click128_48k
@@ -651,13 +663,6 @@ github.com/DEADBA5E/DEADBEA7/internal/beat/frontend
       under-a-minute
       whole-minutes
   TestSamples
-    int16
-      clip-high
-      clip-low
-      half
-      nan
-      one
-      truncate
     mono
       opposite
       overflow
@@ -945,6 +950,137 @@ github.com/DEADBA5E/DEADBEA7/internal/fp
       Exp10
       Log10
       LogFixed
+github.com/DEADBA5E/DEADBEA7/internal/key
+  TestAnalyze
+    errors
+      22050
+      96000
+      zero
+    tiled
+      no-grid
+    whole [slow]
+      a-minor-40s
+      a-minor-8s
+      c-major-35s-mono
+      c-major-35s-no-grid
+      tiled-grid
+  TestCollection [slow]
+    records
+      v0-collection
+  TestCutBeats
+    synthetic
+      44100
+      48000
+  TestDecision
+    wired
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestFeed
+    synthetic
+      mono-48000
+      stereo-30s
+      stereo-44100
+      stereo-96000
+  TestFma32
+    random [slow]
+      seed-1
+    sample
+      seed-2
+  TestJudge
+    recorded [slow]
+      judge
+    subset
+      judge.bin
+  TestKeyCodeScale
+    synthetic
+      long
+      short
+  TestPitchDetect
+    long [slow]
+      31s
+      31s-48000-detuned
+    short
+      3s
+  TestTables
+    decimation
+      176400
+      192000
+      200000
+      44100
+      48000
+      88200
+      96000
+    name
+      a
+      a-flat
+      a-flat-minor
+      a-minor
+      f-sharp
+      f-sharp-minor
+      negative
+      too-big
+    segment-step
+      126-long
+      145
+      92
+      fast
+      fast-short
+      house
+      house-long
+      long
+      slow-long
+      slow-short
+      trance-long
+      very-long
+  TestWired [slow]
+    dump
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+    file
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
 github.com/DEADBA5E/DEADBEA7/internal/phrase
   TestAnalyze
     errors

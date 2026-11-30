@@ -85,33 +85,6 @@ func TestAnalyzer(t *testing.T) {
 			})
 		}
 	})
-	t.Run("scale", func(t *testing.T) {
-		for _, tc := range []struct {
-			name string
-			want int16
-			x    uint32
-		}{
-			{name: "zero", want: 0, x: 0x00000000},
-			{name: "one", want: 32767, x: 0x3f800000},
-			{name: "minus-one", want: -32768, x: 0xbf800000},
-			{name: "half", want: 16384, x: 0x3f000000},
-			{name: "lsb", want: 1, x: 0x38000000},
-			{name: "minus-lsb", want: -1, x: 0xb8000000},
-			{name: "half-lsb", want: 0, x: 0x37800000},
-			{name: "minus-1.5-lsb", want: -1, x: 0xb8400000},
-			{name: "clip", want: 32767, x: 0x3fc00000},
-			{name: "minus-clip", want: -32768, x: 0xbfc00000},
-			{name: "inf", want: 32767, x: 0x7f800000},
-			{name: "minus-inf", want: -32768, x: 0xff800000},
-			{name: "nan", want: -32768, x: 0x7fc00000},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				if got := ToInt16Scale(math.Float32frombits(tc.x)); got != tc.want {
-					t.Errorf("ToInt16Scale(%v) = %d, want %d", math.Float32frombits(tc.x), got, tc.want)
-				}
-			})
-		}
-	})
 	t.Run("click", func(t *testing.T) {
 		for _, tc := range []struct {
 			all, cand, high, hist, low, out, uem, uemEnv string
@@ -285,22 +258,6 @@ func TestAnalyzer(t *testing.T) {
 				}
 				if !slices.Equal(u.F58, tr.I16(t, "ba2_uem_env.i16")) {
 					t.Error("envelope fed in 441-frame blocks differs from the stage dump")
-				}
-			})
-		}
-	})
-	t.Run("scale-dump", func(t *testing.T) {
-		if testing.Short() {
-			t.Skip("20000 recorded conversions")
-		}
-		for _, id := range []string{"scale"} {
-			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "synth", id)
-				x, want := tr.F32(t, "scale_in.f32"), tr.I16(t, "scale_out.i16")
-				for i, v := range x {
-					if got := ToInt16Scale(v); got != want[i] {
-						t.Fatalf("ToInt16Scale(%v) = %d, want %d", v, got, want[i])
-					}
 				}
 			})
 		}

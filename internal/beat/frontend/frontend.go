@@ -27,23 +27,6 @@ func MonoMix(L, R []float32) []float32 {
 	return out
 }
 
-// ! PcmReaderTemplate<Float2>::getStreamAt(int, short*, short*, int) @0x102877c80, then scvtf:
-// ! NaN clamps to -32768.
-func ToInt16Scale(x []float32) []int16 {
-	out := make([]int16, len(x))
-	for i, v := range x {
-		v *= 32768
-		switch {
-		case v > 32767:
-			v = 32767
-		case v < -32768 || v != v:
-			v = -32768
-		}
-		out[i] = int16(v)
-	}
-	return out
-}
-
 type Kind string
 
 const (
