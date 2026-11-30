@@ -19,6 +19,7 @@ var Tools = map[string][]string{
 	"keyh": {"csrc/keyh.c", "csrc/probe.c"},
 	"rdh":  {"csrc/rdh.c"},
 	"ssah": {"csrc/ssah.c", "csrc/probe.c", "csrc/trace.c"},
+	"wch":  {"csrc/wch.c"},
 }
 
 func Build(ctx context.Context, rt *rekordbox.Runtime) ([]string, error) {
