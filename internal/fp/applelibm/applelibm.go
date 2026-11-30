@@ -24,11 +24,15 @@ static void sincos_stret(double x, double *s, double *c) { struct __double2 r = 
 import "C"
 import "unsafe"
 
+func Cos(x float64) float64 { return float64(C.cos(C.double(x))) }
+
 func Exp10Slice(x, y []float64) {
 	if len(x) > 0 {
 		C.exp10_slice((*C.double)(unsafe.Pointer(&x[0])), (*C.double)(unsafe.Pointer(&y[0])), C.long(len(x)))
 	}
 }
+
+func Exp2(x float64) float64 { return float64(C.exp2(C.double(x))) }
 
 func ExpfRange(start uint32, out []uint32) {
 	if len(out) == 0 {
@@ -59,6 +63,8 @@ func LogfRange(start uint32, out []uint32) {
 	C.logf_range(C.uint32_t(start), C.uint32_t(len(out)), (*C.uint32_t)(unsafe.Pointer(&out[0])))
 }
 
+func Sin(x float64) float64 { return float64(C.sin(C.double(x))) }
+
 func Sincos(x float64) (s, c float64) {
 	var cs, cc C.double
 	C.sincos_stret(C.double(x), &cs, &cc)
@@ -73,3 +79,5 @@ func SincosfRange(start uint32, s, c []uint32) {
 }
 
 func Sinh(x float64) float64 { return float64(C.sinh(C.double(x))) }
+
+func Tan(x float64) float64 { return float64(C.tan(C.double(x))) }
