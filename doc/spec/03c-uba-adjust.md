@@ -1,8 +1,8 @@
 # 03c — UnitBeatAdjust::analyze (BPM fine-tune + beat-position adjust)
 
 rekordbox 7.2.14 macOS arm64, `BeatAnalyzer_2_0::UnitBeatAdjust`. Static analysis only.
-Implementation: `internal/beat/focus/adjust.go` (`Adjust(u, bpm, &beats) float32`).
-Envelope front-end (create / putSample / filters): `03b-uba-envelope.md`, `internal/beat/uba`.
+Implementation: `beat/focus/adjust.go` (`Adjust(u, bpm, &beats) float32`).
+Envelope front-end (create / putSample / filters): `03b-uba-envelope.md`, `beat/uba`.
 
 Called from `Analyzer::analyzeFocus` (constant-BPM mode only) as
 `uba(Analyzer+0x650).analyze(bpm = Analyzer+0x48, beats = Analyzer+0x70)`.

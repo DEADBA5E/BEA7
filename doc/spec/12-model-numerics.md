@@ -1,10 +1,10 @@
-# 12 — detect_beat model numerics: pure-Go TF 2.16.1 (internal/beat/beatnet)
+# 12 — detect_beat model numerics: pure-Go TF 2.16.1 (beat/beatnet)
 
 Scope: `serving_default` of `models/detect_beat/model7` and `model8` (the call described in
 01-input-and-model.md §3) evaluated in pure Go with the exact float32 arithmetic of TensorFlow
 2.16.1 CPU on Apple Silicon macOS as rekordbox runs it (bundled C library, intra = inter =
 `hardware_concurrency()`, soft placement; = pip `tensorflow==2.16.1` macOS arm64 wheel, bit for bit).
-Implementation: `internal/beat/beatnet` (no cgo). The TF references were generated in v0 with pip TF
+Implementation: `beat/beatnet` (no cgo). The TF references were generated in v0 with pip TF
 (`re/beatnet/tf_reference.py` in DEADBEA7-v0) and are pinned here as digests (§8).
 
 Legend as elsewhere: **[V]** read from code (TF/Eigen/DUCC sources, the compiled wheel), **[E]**
@@ -49,7 +49,7 @@ size, so only the global tail is scalar) **[V][E]**:
 | Tanh | `generic_fast_tanh_float`, fused | same, unfused pmadd, `std::min/max` |
 | reciprocal (softmax) | FRECPE + 2 × FRECPS Newton steps (`precip`) | `1/x` |
 
-Apple libm `logf`/`expf`/`hypotf` are not correctly rounded; `internal/fp` transcribes them
+Apple libm `logf`/`expf`/`hypotf` are not correctly rounded; `fp` transcribes them
 (exception table for `logf`) and the exhaustive tests prove equality on all 2^32 inputs on macOS
 and pin a digest that every other platform re-checks. The packet functions are proven against TF
 on all 2^32 inputs (`TestPacketMath/exhaustive`, digests of TF's outputs).
@@ -138,7 +138,7 @@ is split by frames/rows and every value is computed in its TF order.
 ## 7. Portability
 
 All arithmetic is float32 with explicit rounding (`addz`, `mulz`, `fmaz` = `fp.FMA32` under FZ,
-…); no implicit fusion (`internal/fp` `TestNoImplicitFusion` scans linux/arm64 and linux/amd64 v3
+…); no implicit fusion (`fp` `TestNoImplicitFusion` scans linux/arm64 and linux/amd64 v3
 codegen of the whole module, 14-fp.md §1) and no standard-library transcendental (`god vet`'s
 `fpmath`). Result: identical bits on every GOARCH.
 
@@ -170,11 +170,11 @@ and ±1e-42 (subnormal input, flushed) noise; ±1e3 noise; int16-quantised noise
 Speed (model only): macOS 0.44 s per 60 s window (model7 chunks 0.5 s per 6000 frames); Linux
 amd64 (12 threads, AVX2) 0.83–0.89 s; arm64 VM (4 vCPU) 1.73 s.
 
-### 8.2 This repository (`internal/beat/beatnet` tests)
+### 8.2 This repository (`beat/beatnet` tests)
 
 The TF and rekordbox references above are pinned as SHA-256 digests; the inputs that cannot be
 committed come from the v0 stage dumps (`$RB_STAGES`, each input checked against its recorded digest)
-until `internal/audio` decodes the Wired files directly.
+until `audio` decodes the Wired files directly.
 
 * Short tier (no weights): `TestKernels` pins RFFT outputs, every element-wise function on a stride
   of 65,536 inputs over all float32 patterns, the FZ helpers, `planContraction` for 100 shapes at

@@ -3,7 +3,7 @@
 Scope: everything between the DBN output (`vector<pair<float,int>>`) and the bytes in
 ANLZ `PQTZ` (DAT) / `PQT2` (EXT) + DB BPM, **except** the Focus stage
 (`BALibWrapper::CalcBeatPos_Focus`, see `03-focus.md`).
-Implementation: `internal/beat/grid`. Golden check: `internal/beat/grid` `TestWired` (all 16 pass:
+Implementation: `beat/grid`. Golden check: `beat/grid` `TestWired` (all 16 pass:
 beat list and BPM from the tracker's beats, grid and BPM from the Focus beats, PQTZ and PQT2 against the
 digests of rekordbox's ANLZ tags); `TestCases` replays 250 beat-list and 243 convert cases that reach the
 branches the golden tracks do not (BPM-range folding, extrapolation edges, `getFirstBeatPos`, tiny lists).

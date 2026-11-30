@@ -2,11 +2,11 @@
 
 rekordbox 7.2.14's musical-key detection, as run by `CBeatAnalyzeThread::analyze` →
 `analyzer::AnalyzeJobKey::Detect` → `AnalyzeJobKey::getKey` @101b22bf4 → BeatAnalyzer_2_0
-(`CutBeats`, `PitchDetect`, `KeyCodeScale`, `Key_judge_with_keys`). Go: `internal/key`
+(`CutBeats`, `PitchDetect`, `KeyCodeScale`, `Key_judge_with_keys`). Go: `key`
 (`feed.go` key feed, `cutbeats.go`, `pitch.go`, `hann.go`, `kcs.go` KeyCodeScale DSP, `decide.go`
 KeyCodeScale decision, `judge.go` KeyJudge, `key.go` getKey and the API; FZ arithmetic in `fz.go`;
 tables in `tables.go` and `libm_tables.go`). The reader's int16 stream and file decoding are
-`internal/audio/pcm`.
+`audio/pcm`.
 
 Status: **bit-exact**. The Go port equals the app's own library on every track tried (1038/1038
 collection, 16/16 Wired, every intermediate on Wired; DEADBEA7-v0 established this with a Python
@@ -125,7 +125,7 @@ PCM, 0x10115c248..) refines further and is not ported: such tracks get pitch −
 ## 8. KeyJudge (`Key_judge_with_keys` @101bfdb40 → step_1 @101bfe3e4 → step_2toFinal @101bff9a4)
 
 All state in globals (0x1057506d0..0x10575080c, reset per call), ported block by block
-(`internal/key/judge.go`; code-offset labels inside each function). nseg < 9 or flag == 0 → the full-track key (subject to
+(`key/judge.go`; code-offset labels inside each function). nseg < 9 or flag == 0 → the full-track key (subject to
 step 2's own checks). Else: histogram of the segment keys, 7 first-maxima; when the full-track key
 is not the leader, leader and runner-up are merged with their relative keys; step 1 scores the top
 3 + full-track key by fifth/relative relations (offset/threshold/weight tables @0x10382c5ec..),
@@ -138,7 +138,7 @@ through the library's own judge (`keyh` judge batch) = Go (`TestJudge`)]
 * **FZ**: analyses run on `juce::Thread`s whose `threadEntryPoint` @102502a98 sets FPCR.FZ: float
   and double results below the smallest normal flush to ±0 and subnormal inputs read as 0. Kept
   as in the binary (subnormals do occur in the CutBeats/IIR paths). The Go port performs each
-  binary32 op through binary64 with an explicit flush (`internal/key/fz.go`: + − × ÷ √ are exact or
+  binary32 op through binary64 with an explicit flush (`key/fz.go`: + − × ÷ √ are exact or
   innocuously double-rounded through binary64, tininess judged before rounding; denormal inputs
   never occur because every result is flushed). `fma32` uses the binary64 sum `a*b + c` (`a*b` is
   exact), which rounds correctly to binary32 unless it lies exactly on a binary32 midpoint (low 29
@@ -146,7 +146,7 @@ through the library's own judge (`keyh` judge batch) = Go (`TestJudge`)]
   `fp.FMA32` + FZ on random and near-tie operands (`TestFma32`). `dot16x2` inlines the same fast
   path for the FMLA lanes.
 * libm: Apple `__sincosf_stret` → `fp.Sincosf` (all 2³² inputs equal, digest-pinned in
-  `internal/fp`); `cos` (Hann windows) → fdlibm `cos64` (differs from Apple cos on 6 039 509 of
+  `fp`); `cos` (Hann windows) → fdlibm `cos64` (differs from Apple cos on 6 039 509 of
   the arguments, none of which change any float window for n ≤ 16384, `TestHanning`, darwin); the
   fixed-input transcendentals are tabulated from Apple libm in `libm_tables.go` (44.1 and 48 kHz
   only) and rechecked against it by `TestLibmTables` (darwin):
@@ -192,7 +192,7 @@ FZ off gives Dm. So the uploader's run must have differed in its input (e.g. no/
 its code/arithmetic (x86 Windows build, other version) — not determinable from here. The other
 28 cloud-downloaded tracks (Mac and Windows uploaders) match.
 
-Go tests (`internal/key`):
+Go tests (`key`):
 
 * short tier (`god test -short`, no data needed): `TestFeed`, `TestCutBeats`, `TestPitchDetect`
   (short branch), `TestKeyCodeScale` (short and long hop, window votes), `TestAnalyze` (tiled input)
@@ -228,7 +228,7 @@ the PQTZ list (beat in bar, BPM×100, ms) and BPM×100 the result BPM. `Result.K
 * Only 44.1 and 48 kHz (libm tables) and the dec-8 path are implemented; 88.2/96/176.4/192 kHz
   need dec 16/32 kernels and tables. The sample-rate converter in front of the reader (rbxfrm SRC)
   is not implemented.
-* `pcm.DecodeFile` reads MP3 and FLAC only; M4A goes through `internal/audio/m4a` and the analysis
+* `pcm.DecodeFile` reads MP3 and FLAC only; M4A goes through `audio/m4a` and the analysis
   driver, WAV/AIFF/ALAC have no reader yet.
 * Mono sources: the feed takes L only (`getChannelNum() == 2` gate, 0x100153788) [V statically];
   no mono file in the test sets, so the end-to-end path is untested.

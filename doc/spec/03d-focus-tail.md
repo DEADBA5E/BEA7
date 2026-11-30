@@ -4,7 +4,7 @@ Binary: rekordbox 7.2.14 macOS arm64. Function `BeatAnalyzer_2_0::Analyzer::anal
 Range: 0x1011820ec (right after `UnitBeatAdjust::analyze`) → epilogue 0x101184cf4, plus the
 out-of-line blocks 0x101183fd4–0x101184d84 and 0x101184d84–0x101185768 that range branches to.
 (0x1011849c4–0x101184a18 belongs to an earlier part of the function; it is not reached from here.)
-Implementation: `internal/beat/focus/tail.go` (`Tail(beats, bpm, sr, u)`).
+Implementation: `beat/focus/tail.go` (`Tail(beats, bpm, sr, u)`).
 Audit status (2026-11): not re-audited in the Focus-phase pass (it only rotates numBar). After the
 sr/75 UBA-feeding fix numBar matches golden on 15/16 tracks; the exception, 64852368, also has the
 wrong BPM/phase upstream, so the tail is not implicated. No changes.

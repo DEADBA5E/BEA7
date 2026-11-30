@@ -9,7 +9,7 @@ import (
 )
 
 var Analyzer = &analysis.Analyzer{
-	Doc:  "reject standard-library transcendentals (math.Log, math.Exp, math.Sin, ...) outside tests: they are per-arch assembly or fusion-prone, use internal/fp",
+	Doc:  "reject standard-library transcendentals (math.Log, math.Exp, math.Sin, ...) outside tests: they are per-arch assembly or fusion-prone, use fp",
 	Name: "fpmath",
 	Run:  run,
 }
@@ -94,7 +94,7 @@ func run(pass *analysis.Pass) (any, error) {
 				return true
 			}
 			if pkg := fn.Pkg().Path(); pkg == "math" && banned[fn.Name()] || pkg == "math/cmplx" && bannedCmplx[fn.Name()] {
-				pass.Reportf(id.Pos(), "%s.%s is not bit-identical across platforms: use internal/fp or an embedded Apple-libm table", fn.Pkg().Name(), fn.Name())
+				pass.Reportf(id.Pos(), "%s.%s is not bit-identical across platforms: use fp or an embedded Apple-libm table", fn.Pkg().Name(), fn.Name())
 			}
 			return true
 		})

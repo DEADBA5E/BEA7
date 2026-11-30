@@ -1,8 +1,8 @@
-# 11 — Auto cue ("Cue (Auto)" / Intelligent Cue; internal/cue)
+# 11 — Auto cue ("Cue (Auto)" / Intelligent Cue; cue)
 
 Output: 4 hot cues per analysis run in `djmdCue` (Comment `CUE(Auto)`, Kind 1,2,3,5 = A–D on a
-fresh track). Go: `internal/cue` (`cue.Analyze`), with the two networks evaluated in pure Go by
-`internal/cue/model` (§12). Tags: [V] verified (static analysis + bit-exact runtime match),
+fresh track). Go: `cue` (`cue.Analyze`), with the two networks evaluated in pure Go by
+`cue/model` (§12). Tags: [V] verified (static analysis + bit-exact runtime match),
 [A] assumed / default-only.
 
 ## 1. Dependencies
@@ -15,10 +15,10 @@ writes ANLZ EXT `PSSI`). Inputs:
 |---|---|---|
 | fed PCM | same int16-valued L/R blocks as `BALibWrapper::SetSample`: samples `[0, length-1)` of the reader's PCM through `PcmReaderTemplate<Float2>::getStreamAt` | `L`, `R` = `cue.Fed` of the decoded PCM (`frontend.ToInt16Scale`) |
 | beat grid | `DetailedBeatInfo` array = PQTZ (beatNumInBar, ms) | `Grid` |
-| phrases | `SongStructureAnalyzeResult` (+0 count, +8 mood, +0x18 end beat, +0x20 `int beat[]` 1-based, +0x28 `int kind[]`) — copied verbatim into PSSI by `CMusicAnalyzeFile::set_pmai_ext_song_struct_data` @0x100f37470 [V] | `Mood`, `Phrases` from `internal/phrase` (`Input.UsePhrases`, `Input.ComputePhrases`) or an ANLZ PSSI |
+| phrases | `SongStructureAnalyzeResult` (+0 count, +8 mood, +0x18 end beat, +0x20 `int beat[]` 1-based, +0x28 `int kind[]`) — copied verbatim into PSSI by `CMusicAnalyzeFile::set_pmai_ext_song_struct_data` @0x100f37470 [V] | `Mood`, `Phrases` from `phrase` (`Input.UsePhrases`, `Input.ComputePhrases`) or an ANLZ PSSI |
 | personal trend | `~/Library/Application Support/Pioneer/rekordbox6/cue_personal_trend.json` (`DatabaseMediator::GetCuePersonalTrendFile` @0x10149df78) | `Personal`, default empty (§6) |
 
-The phrase analysis is `internal/phrase` (doc/spec/10-phrase.md); on the 16 Wired tracks its
+The phrase analysis is `phrase` (doc/spec/10-phrase.md); on the 16 Wired tracks its
 mood and phrases equal the ANLZ PSSI the cue references used.
 
 ## 2. Call chain (arm64)
@@ -176,7 +176,7 @@ start or the middle (`vbr_chk`). `frm_ck`: template match except the protection 
 extension, length 24..1441. PVBR tables: 16/16 Wired equal the golden ANLZ.
 
 This legacy MPEG library is separate from `FileReadMp3`, the reader that decodes the PCM
-(`internal/audio/mp3` `FrameTable`): its sync search, header validity mask, ID3 handling and
+(`audio/mp3` `FrameTable`): its sync search, header validity mask, ID3 handling and
 frame length arithmetic (`(br*144000/fr) & 0xFFFF`, layer I `(br*12000/fr + pad) * 4`) differ,
 so `cue.ScanMpeg` keeps its own scan.
 
@@ -203,7 +203,7 @@ positions, pairs, totals, PVBR and the DB rows; `fed.s16`, `pcm22.f32`, `beats.i
 | Wired, every djmdCue field incl. InMpegAbs (`cue` `TestWired/models`, rows also pinned in the test) | **16/16** |
 | model outputs vs the app's own getScores (harness dumps) | **bit-identical 16/16** (211 phrase windows) |
 | Wired, replayed model outputs (`TestWired/replayed`): xgb input, scores, pairs, totals, rows; PCM22, beats, positions, PVBR | **bit-exact 16/16** |
-| Wired, phrases computed by `internal/phrase` = ANLZ PSSI (`TestWired/phrases`) | **16/16** |
+| Wired, phrases computed by `phrase` = ANLZ PSSI (`TestWired/phrases`) | **16/16** |
 | collection, latest generation, 330 tracks (`TestCollection`, job list below) | **330/330** (FLAC + MP3) |
 | proof of concept, collection `--collection 300 --seed 7` / `120 --seed 1` | 300/300; 118/120 before two scorer fixes (CBR MP3 → no MPEG fields; 3rd-generation Kinds 10..13), rows unchanged |
 | pip onnxruntime 1.32 (macOS arm64), 1.18.0 Linux x86_64 (proof of concept) | features ≠ (≤ 1.4e-6), xgb bit-identical 16/16, cues 16/16 |
@@ -218,7 +218,7 @@ trials changed a raw score at the 2e-6 level, and none changed a cue.
 `[num, ms]`), `mood` and `phrases` (`[beat, kind]`) from the ANLZ EXT PSSI, and `want`, the DB
 rows of the latest generation. v0's `re/cue_collection_jobs.py --collection 330 --seed 7` writes
 it from the local rekordbox database (read-only). The test decodes each file as the app's
-reader does (MP3: `internal/audio/mp3` with `mpg123`; FLAC: `internal/audio/flac`; other rates
+reader does (MP3: `audio/mp3` with `mpg123`; FLAC: `audio/flac`; other rates
 resampled to the decode rate), feeds `cue.Fed` of it and compares the rows.
 
 ## 11. Open issues
@@ -229,10 +229,10 @@ resampled to the decode rate), feeds `cue.Fed` of it and compares the rows.
   with zeros.
 * M4A/AAC collection tracks are not in the collection check.
 
-## 12. Pure-Go networks (`internal/cue/model`)
+## 12. Pure-Go networks (`cue/model`)
 
 `model.Open(fsys, model.Dir)` (the `detect_cue_model` directory of the rekordbox install or an
-exported asset directory, `internal/assets`) parses both ONNX files with a minimal protobuf reader
+exported asset directory, `assets`) parses both ONNX files with a minimal protobuf reader
 and implements `cue.Models` with ORT 1.18.0's CPU arithmetic, bit for bit. Sources read: MLAS
 (`microsoft/mlas`, = ORT's `onnxruntime/core/mlas`, unchanged in the relevant files between ORT
 1.16.3 and 1.19.2: `sgemm.cpp`, `convolve.cpp`, `activate.cpp`, `pooling.cpp`,

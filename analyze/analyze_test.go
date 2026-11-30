@@ -15,10 +15,10 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
-	"github.com/DEADBA5E/DEADBEA7/internal/assets"
+	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
-	"github.com/DEADBA5E/DEADBEA7/internal/rekordbox"
+	"github.com/DEADBA5E/DEADBEA7/rekordbox"
 )
 
 func sample() *analyze.Result {

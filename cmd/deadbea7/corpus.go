@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/anlz"
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/anlz"
+	"github.com/DEADBA5E/DEADBEA7/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
-	"github.com/DEADBA5E/DEADBEA7/internal/key"
 	"github.com/DEADBA5E/DEADBEA7/internal/masterdb"
-	"github.com/DEADBA5E/DEADBEA7/internal/pipeline"
+	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/pipeline"
 )
 
 type score struct {

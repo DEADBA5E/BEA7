@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/assets"
+	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/cockroachdb/errors"
 )
 

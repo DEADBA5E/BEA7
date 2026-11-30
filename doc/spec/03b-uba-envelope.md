@@ -1,7 +1,7 @@
 # 03b — UnitBeatAdjust envelope front-end + Analyzer::getOffsetCalc
 
 rekordbox 7.2.14 macOS arm64, `BeatAnalyzer_2_0`. Static analysis only. Implementation:
-`internal/beat/uba` (fields are named after the object offsets, `F08` = +0x08, …).
+`beat/uba` (fields are named after the object offsets, `F08` = +0x08, …).
 
 Notation: `fcvtzs` = truncate toward zero and saturate to int32, NaN -> 0. `fma(a,b,c)` = fused,
 rounded once. `fmsub d,n,m,a` = `a - n*m`, fused. `C/` = C integer division (truncates toward zero).
@@ -82,7 +82,7 @@ x2 = x1 ; x1 = x ; y2 = y1 ; y1 = y
 ```
 putSample always calls it with n = 1.
 
-Coefficients as computed by `internal/beat/uba`, listed as (b0, b1, b2, a1, a2) in hex. Use them to
+Coefficients as computed by `beat/uba`, listed as (b0, b1, b2, a1, a2) in hex. Use them to
 check a reimplementation.
 
 ```
@@ -242,7 +242,7 @@ The loop reads A[i+2] and D[i+2] up to index N-1. Those entries are the never-wr
 - calc*Integ: high.
 - getOffsetCalc: high. The control flow was traced block by block from the asm.
 - sin/cos: high. `__sincos_stret` disagrees with separate libm sin/cos on about 0.4 % of random
-  inputs, so `internal/beat/uba` embeds `__sincos_stret` (and `sinh`) results for every filter-design
+  inputs, so `beat/uba` embeds `__sincos_stret` (and `sinh`) results for every filter-design
   argument of 44100 and 48000 Hz (`libmtab.go`, regenerated and checked by `TestLibm` on a Mac).
   For the ten (fc, fs) pairs actually used, the results are identical either way.
 - Exactness: the IIR loops use explicit `fp.FMA` where the binary fuses and `float64(x*y)` where it
