@@ -37,11 +37,16 @@ func (b engineBackend) engine() (*Engine, error) {
 	return Default()
 }
 
-func (engineBackend) Info(context.Context) (*backend.Info, error) {
-	v := moduleVersion()
-	if p, err := assets.Open(); err == nil {
-		if id, err := p.ID(); err == nil {
-			v += " assets " + id
+// ! A backend over a caller's own Engine (its own pack or stage analyzers) reports a development
+// ! version, so its results never share cache entries with the default engine's.
+func (b engineBackend) Info(context.Context) (*backend.Info, error) {
+	v := "(devel) custom engine"
+	if b.e == nil {
+		v = moduleVersion()
+		if p, err := assets.Open(); err == nil {
+			if id, err := p.ID(); err == nil {
+				v += " assets " + id
+			}
 		}
 	}
 	return &backend.Info{Calls: append([]backend.Stage{backend.Decode}, backend.AllStages...), Name: "go", Stages: backend.AllStages,

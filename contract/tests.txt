@@ -303,8 +303,10 @@ github.com/DEADBA5E/DEADBEA7/backend_test
       dirty
       hit
       version
+    cancel
     decoder
     error
+    keys
     mixed
     stages
     unimplemented

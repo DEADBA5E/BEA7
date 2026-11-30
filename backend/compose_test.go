@@ -2,12 +2,14 @@ package backend_test
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/cockroachdb/errors"
 
@@ -17,6 +19,7 @@ import (
 )
 
 type fake struct {
+	block   bool
 	calls   []backend.Stage
 	failing backend.Stage
 	id      int
@@ -113,9 +116,13 @@ func (f *fake) Cues(_ context.Context, a *backend.Audio, g *backend.Grid, pssi [
 	return []backend.Cue{{InMsec: f.id, Kind: int(pssi[0])}}, nil
 }
 
-func (f *fake) Waveform(_ context.Context, a *backend.Audio) (map[string][]byte, error) {
+func (f *fake) Waveform(ctx context.Context, a *backend.Audio) (map[string][]byte, error) {
 	if err := f.check(backend.Waveform, a); err != nil {
 		return nil, err
+	}
+	if f.block {
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
 	return map[string][]byte{"PWAV": {byte(f.id)}}, nil
 }
@@ -200,6 +207,40 @@ func TestCompose(t *testing.T) {
 		_, err := backend.Compose(a, nil, nil).Analyze(ctx, all(track(t)))
 		if err == nil || !strings.Contains(err.Error(), "key: stage failed") || a.called("release") != 1 {
 			t.Errorf("error %v, %d releases; want the key stage's error and the audio released", err, a.called("release"))
+		}
+	})
+	t.Run("cancel", func(t *testing.T) {
+		a := newFake(1, "1")
+		a.block, a.failing = true, backend.Beats
+		done := make(chan error, 1)
+		go func() {
+			_, err := backend.Compose(a, nil, nil).Analyze(ctx, all(track(t)))
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err == nil || !strings.Contains(err.Error(), "beats: stage failed") || strings.Contains(err.Error(), "canceled") {
+				t.Errorf("error %v, want only the beat stage's", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a failed beat stage left the waveform running")
+		}
+	})
+	t.Run("keys", func(t *testing.T) {
+		c := &backend.Cache{Dir: t.TempDir()}
+		if _, err := backend.Compose(newFake(0, "1"), nil, c).Analyze(ctx, all(track(t))); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		filepath.WalkDir(c.Dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				got = append(got, d.Name()[:16])
+			}
+			return err
+		})
+		slices.Sort(got)
+		if want := []string{"128bc2eeb5b0c6fe", "2b24b03db8afc43f", "615d5a04c476dd00", "d10090c1d6b2415c", "eead909e1e114b91", "fcc68b7df6601176"}; !slices.Equal(got, want) {
+			t.Errorf("cache files %q, want %q: the keys must not depend on the process", got, want)
 		}
 	})
 	t.Run("cache", func(t *testing.T) {

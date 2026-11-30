@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/gob"
 	"encoding/hex"
 	"io"
@@ -91,7 +92,9 @@ func (c *composed) Analyze(ctx context.Context, r *Request) (*Result, error) {
 			return nil, errors.Mark(errors.Newf("backend: %s has no per-stage call for %s", i.Name, s), ErrUnimplemented)
 		}
 	}
-	run := &composedRun{c: c, ctx: ctx, path: r.Path}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	run := &composedRun{c: c, cancel: cancel, ctx: ctx, path: r.Path}
 	res, err := run.analyze(r)
 	if rerr := run.release(); err == nil {
 		err = rerr
@@ -105,6 +108,7 @@ func (c *composed) Analyze(ctx context.Context, r *Request) (*Result, error) {
 type composedRun struct {
 	audio    *Audio
 	c        *composed
+	cancel   context.CancelFunc
 	ctx      context.Context
 	dir      string
 	err      error
@@ -218,10 +222,9 @@ func (run *composedRun) cacheKey(b Backend, s Stage, inputs []any) (string, erro
 		return "", errors.Wrap(err, "backend: cache key")
 	}
 	h := sha256.New()
-	enc := gob.NewEncoder(h)
 	for _, v := range append([]any{cacheFormat, file, d.Name, d.Version, i.Name, i.Version, s.String()}, inputs...) {
-		if err := enc.Encode(v); err != nil {
-			return "", errors.Wrap(err, "backend: cache key")
+		if err := writeKey(h, v); err != nil {
+			return "", err
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
@@ -256,6 +259,7 @@ func (run *composedRun) analyze(r *Request) (*Result, error) {
 		return *g, nil
 	}, r.BPMRange)
 	if err != nil {
+		run.cancel()
 		wg.Wait()
 		return nil, err
 	}
@@ -271,9 +275,13 @@ func (run *composedRun) analyze(r *Request) (*Result, error) {
 			out.Key = k.ptr()
 		})
 	}
-	err = run.structure(r, g, out)
+	if err = run.structure(r, g, out); err != nil {
+		run.cancel()
+		wg.Wait()
+		return nil, err
+	}
 	wg.Wait()
-	return out, errors.Join(err, keyErr, waveErr, loudErr)
+	return out, errors.Join(keyErr, waveErr, loudErr)
 }
 
 func (run *composedRun) structure(r *Request, g *Grid, out *Result) error {
@@ -295,7 +303,33 @@ func (run *composedRun) structure(r *Request, g *Grid, out *Result) error {
 	return err
 }
 
-const cacheFormat = "deadbea7-stage-cache-2"
+const cacheFormat = "deadbea7-stage-cache-3"
+
+// ! writeKey encodes a cache key part explicitly: gob would write process-dependent type IDs, and
+// ! the same inputs must give the same key in every run.
+func writeKey(w io.Writer, v any) error {
+	var b []byte
+	switch v := v.(type) {
+	case string:
+		b = binary.BigEndian.AppendUint64([]byte{'s'}, uint64(len(v)))
+		b = append(b, v...)
+	case []byte:
+		b = binary.BigEndian.AppendUint64([]byte{'b'}, uint64(len(v)))
+		b = append(b, v...)
+	case int:
+		b = binary.BigEndian.AppendUint64([]byte{'i'}, uint64(v))
+	case *Grid:
+		b = binary.BigEndian.AppendUint64(binary.BigEndian.AppendUint32([]byte{'g'}, uint32(v.BPM)), uint64(len(v.Beats)))
+		for _, e := range v.Beats {
+			b = binary.BigEndian.AppendUint16(binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint16(
+				binary.BigEndian.AppendUint16(b, e.Num), e.BPM), e.Ms), e.Frac)
+		}
+	default:
+		return errors.Newf("backend: cache key part of type %T", v)
+	}
+	_, err := w.Write(b)
+	return err
+}
 
 // ! Cached values hold no pointers: gob drops zero values, so a *int pointing at key code 0 would
 // ! come back nil. opt keeps presence explicit.
