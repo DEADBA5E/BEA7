@@ -23,13 +23,16 @@ import (
 
 func sample() *analyze.Result {
 	return &analyze.Result{
-		BPM:    9200,
-		Beats:  []analyze.Beat{{BPM: 9200, Ms: 423, Num: 3, Us: 423582}, {BPM: 9200, Ms: 1075, Num: 4, Us: 1075799}},
-		Cues:   []analyze.Cue{{InFrame: 259, InMpegAbs: 20309, InMpegFrame: 129, InMsec: 1727, Kind: 1}},
-		Key:    &analyze.Key{Code: 19, Name: "Em"},
-		Path:   "track.mp3",
-		Phrase: &analyze.Phrase{EndBeat: 201, Entries: []analyze.PhraseEntry{{Beat: 1, Kind: 1}}, Mood: 2},
-		Tags:   analyze.Tags{PQT2: []byte("PQT2"), PQTZ: []byte("PQTZ"), PSSI: []byte("PSSI")},
+		BPM:      9200,
+		Beats:    []analyze.Beat{{BPM: 9200, Ms: 423, Num: 3, Us: 423582}, {BPM: 9200, Ms: 1075, Num: 4, Us: 1075799}},
+		Cues:     []analyze.Cue{{InFrame: 259, InMpegAbs: 20309, InMpegFrame: 129, InMsec: 1727, Kind: 1}},
+		Key:      &analyze.Key{Code: 19, Name: "Em"},
+		Loudness: &analyze.Loudness{AutoGainDB: 1.5, Gain: 1.1885022, LUFS: -11.5, Peak: 0.96875, SamplePeak: 0.96875},
+		Path:     "track.mp3",
+		Phrase:   &analyze.Phrase{EndBeat: 201, Entries: []analyze.PhraseEntry{{Beat: 1, Kind: 1}}, Mood: 2},
+		Tags: analyze.Tags{PQT2: []byte("PQT2"), PQTZ: []byte("PQTZ"), PSSI: []byte("PSSI"), PWAV: []byte("PWAV"),
+			PWV2: []byte("PWV2"), PWV3: []byte("PWV3"), PWV4: []byte("PWV4"), PWV5: []byte("PWV5"), PWV6: []byte("PWV6"), PWV7: []byte("PWV7"),
+			PWVC: []byte("PWVC")},
 	}
 }
 
@@ -39,7 +42,7 @@ func TestJSON(t *testing.T) {
 			r    *analyze.Result
 			want string
 		}{
-			"full":      {sample(), `{"bpm":92,"beats":[[3,9200,423,423582],[4,9200,1075,1075799]],"cues":[{"InFrame":259,"InMpegAbs":20309,"InMpegFrame":129,"InMsec":1727,"Kind":1}],"key":{"code":19,"name":"Em"},"pqt2":"UFFUMg==","pqtz":"UFFUWg==","pssi":"UFNTSQ==","path":"track.mp3","phrase":{"end_beat":201,"entries":[{"beat":1,"kind":1}],"mood":2}}`},
+			"full":      {sample(), `{"bpm":92,"beats":[[3,9200,423,423582],[4,9200,1075,1075799]],"cues":[{"InFrame":259,"InMpegAbs":20309,"InMpegFrame":129,"InMsec":1727,"Kind":1}],"key":{"code":19,"name":"Em"},"loudness":{"auto_gain_db":1.5,"gain":1.1885022,"lufs":-11.5,"peak":0.96875,"sample_peak":0.96875},"pqt2":"UFFUMg==","pqtz":"UFFUWg==","pssi":"UFNTSQ==","pwav":"UFdBVg==","pwv2":"UFdWMg==","pwv3":"UFdWMw==","pwv4":"UFdWNA==","pwv5":"UFdWNQ==","pwv6":"UFdWNg==","pwv7":"UFdWNw==","pwvc":"UFdWQw==","path":"track.mp3","phrase":{"end_beat":201,"entries":[{"beat":1,"kind":1}],"mood":2}}`},
 			"grid-only": {&analyze.Result{BPM: 12584, Beats: []analyze.Beat{}, Path: "a.flac"}, `{"bpm":125.84,"beats":[],"path":"a.flac"}`},
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -89,11 +92,13 @@ func TestCompare(t *testing.T) {
 			"bpm":       {func(r *analyze.Result) { r.BPM++ }, []string{"bpm"}},
 			"cue":       {func(r *analyze.Result) { r.Cues[0].InMpegAbs = 0 }, []string{"cues"}},
 			"key":       {func(r *analyze.Result) { r.Key.Code = 7 }, []string{"key"}},
+			"loudness":  {func(r *analyze.Result) { r.Loudness.Gain = 1 }, []string{"loudness"}},
 			"mood":      {func(r *analyze.Result) { r.Phrase.Mood = 3 }, []string{"phrase"}},
 			"no-key":    {func(r *analyze.Result) { r.Key = nil }, []string{"key"}},
 			"no-phrase": {func(r *analyze.Result) { r.Phrase, r.Tags.PSSI = nil, nil }, []string{"phrase", "pssi"}},
 			"same":      {func(*analyze.Result) {}, nil},
 			"tags":      {func(r *analyze.Result) { r.Tags.PQTZ, r.Tags.PQT2 = nil, nil }, []string{"pqt2", "pqtz"}},
+			"waveform":  {func(r *analyze.Result) { r.Tags.PWV3 = nil }, []string{"pwv3"}},
 		} {
 			t.Run(name, func(t *testing.T) {
 				b := sample()
@@ -165,6 +170,18 @@ func checkGolden(t *testing.T, r *analyze.Result, g golden.Track) {
 	}
 	if !slices.Equal(r.Cues, want) {
 		t.Errorf("cues %v, rekordbox %v", r.Cues, want)
+	}
+	w, _ := golden.WiredWave(g.ID)
+	for name, tag := range map[string][]byte{"PWAV": r.Tags.PWAV, "PWV2": r.Tags.PWV2, "PWV3": r.Tags.PWV3, "PWV4": r.Tags.PWV4,
+		"PWV5": r.Tags.PWV5, "PWV6": r.Tags.PWV6, "PWV7": r.Tags.PWV7, "PWVC": r.Tags.PWVC} {
+		if golden.Digest(tag) != w.Tags[name] {
+			t.Errorf("%s (%d bytes) differs from rekordbox's", name, len(tag))
+		}
+	}
+	l, wl := r.Loudness, w.Loudness
+	if l == nil || l.LUFS != wl.LUFS || l.SamplePeak != wl.SamplePeak || l.AutoGainDB != wl.AutoGainDB || float64(l.Gain) != wl.Gain ||
+		float64(l.Peak) != wl.Peak {
+		t.Errorf("loudness %+v, rekordbox %+v", l, wl)
 	}
 }
 
@@ -248,15 +265,17 @@ func TestOptions(t *testing.T) {
 				if b == analyze.Rekordbox {
 					needRekordbox(t)
 				}
-				r, err := analyze.File(context.Background(), path, analyze.Options{Backend: b, NoCue: true, NoKey: true, NoPhrase: true})
+				r, err := analyze.File(context.Background(), path, analyze.Options{Backend: b, NoCue: true, NoKey: true, NoLoudness: true,
+					NoPhrase: true, NoWaveform: true})
 				if err != nil {
 					t.Fatal(err)
 				}
 				if r.BPM != g.BPM || !bytes.Equal(r.Tags.PQTZ, g.Tag("PQTZ")) {
 					t.Errorf("BPM %d or the beat grid differs with the other analyses off", r.BPM)
 				}
-				if r.Key != nil || r.Phrase != nil || r.Cues != nil || r.Tags.PSSI != nil {
-					t.Errorf("key %v, phrase %v, cues %v, PSSI %d bytes; want none", r.Key, r.Phrase, r.Cues, len(r.Tags.PSSI))
+				if r.Key != nil || r.Phrase != nil || r.Cues != nil || r.Tags.PSSI != nil || r.Loudness != nil || r.Tags.PWV3 != nil {
+					t.Errorf("key %v, phrase %v, cues %v, PSSI %d bytes, loudness %v, PWV3 %d bytes; want none", r.Key, r.Phrase, r.Cues,
+						len(r.Tags.PSSI), r.Loudness, len(r.Tags.PWV3))
 				}
 			})
 		}

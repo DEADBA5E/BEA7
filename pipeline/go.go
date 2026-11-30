@@ -19,7 +19,9 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/cue"
 	"github.com/DEADBA5E/DEADBEA7/cue/model"
 	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
+	"github.com/DEADBA5E/DEADBEA7/waveform"
 )
 
 type Go struct {
@@ -146,6 +148,16 @@ func (g *Go) Cues(_ context.Context, path string, d *Decoded, beats []grid.Detai
 	}
 	in.UsePhrases(p)
 	return cue.Analyze(m, in)
+}
+
+func (g *Go) Waveform(_ context.Context, d *Decoded) (*waveform.Result, error) {
+	l, r := d.Fed()
+	return waveform.Analyze(waveform.Input{Channels: d.Legacy.Channels, L: l, R: r, SR: d.Legacy.SR})
+}
+
+func (g *Go) Loudness(_ context.Context, d *Decoded) (*loudness.Result, error) {
+	l, r := d.Fed()
+	return loudness.Analyze(l, r, d.Legacy.SR)
 }
 
 func (g *Go) cueModels() (*model.Models, error) {

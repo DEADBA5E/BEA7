@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"path"
+	"strconv"
 	"sync"
 )
 
@@ -16,7 +17,7 @@ const (
 	WiredURL         = "https://archive.org/download/" + WiredItem + "/"
 )
 
-//go:embed wired.json wired collection.json collection stages.json
+//go:embed wired.json wired collection.json collection stages.json wave.json
 var files embed.FS
 
 type Cue struct {
@@ -83,12 +84,61 @@ type Stages struct {
 	Window    [2]int `json:"window"`
 }
 
+type Loudness struct {
+	AutoGainDB float64
+	Gain       float64
+	LUFS       float64
+	Peak       float64
+	SamplePeak float64
+}
+
+func (l *Loudness) UnmarshalJSON(b []byte) error {
+	var v struct {
+		AutoGainDB string `json:"auto_gain_db"`
+		Gain       string `json:"gain"`
+		LUFS       string `json:"lufs"`
+		Peak       string `json:"peak"`
+		SamplePeak string `json:"sample_peak"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	for _, f := range []struct {
+		dst *float64
+		s   string
+	}{{&l.AutoGainDB, v.AutoGainDB}, {&l.Gain, v.Gain}, {&l.LUFS, v.LUFS}, {&l.Peak, v.Peak}, {&l.SamplePeak, v.SamplePeak}} {
+		x, err := strconv.ParseFloat(f.s, 64)
+		if err != nil {
+			return err
+		}
+		*f.dst = x
+	}
+	return nil
+}
+
+type Wave struct {
+	ID       string            `json:"id"`
+	Loudness Loudness          `json:"loudness"`
+	Tags     map[string]string `json:"tags"`
+}
+
 var (
 	collection []CollectionTrack
 	load       sync.Once
 	stages     []Stages
+	waves      []Wave
 	wired      []Track
 )
+
+func WiredWave(id string) (Wave, bool) {
+	load.Do(parse)
+	for _, w := range waves {
+		if w.ID == id {
+			return w, true
+		}
+	}
+	return Wave{}, false
+}
 
 func WiredStages(id string) (Stages, bool) {
 	load.Do(parse)
@@ -127,6 +177,9 @@ func parse() {
 		panic(err)
 	}
 	if err := json.Unmarshal(read("stages.json"), &stages); err != nil {
+		panic(err)
+	}
+	if err := json.Unmarshal(read("wave.json"), &waves); err != nil {
 		panic(err)
 	}
 }

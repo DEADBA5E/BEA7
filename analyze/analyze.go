@@ -24,12 +24,14 @@ const (
 var ErrBackend = errors.New("analyze: unknown backend")
 
 type Options struct {
-	BPMRange int
-	Backend  Backend
-	NoCue    bool
-	NoKey    bool
-	NoPhrase bool
-	PriorKey int
+	BPMRange   int
+	Backend    Backend
+	NoCue      bool
+	NoKey      bool
+	NoLoudness bool
+	NoPhrase   bool
+	NoWaveform bool
+	PriorKey   int
 }
 
 type Beat struct {
@@ -67,16 +69,33 @@ type Tags struct {
 	PQT2 []byte
 	PQTZ []byte
 	PSSI []byte
+	PWAV []byte
+	PWV2 []byte
+	PWV3 []byte
+	PWV4 []byte
+	PWV5 []byte
+	PWV6 []byte
+	PWV7 []byte
+	PWVC []byte
+}
+
+type Loudness struct {
+	AutoGainDB float64
+	Gain       float32
+	LUFS       float64
+	Peak       float32
+	SamplePeak float64
 }
 
 type Result struct {
-	BPM    int32
-	Beats  []Beat
-	Cues   []Cue
-	Key    *Key
-	Path   string
-	Phrase *Phrase
-	Tags   Tags
+	BPM      int32
+	Beats    []Beat
+	Cues     []Cue
+	Key      *Key
+	Loudness *Loudness
+	Path     string
+	Phrase   *Phrase
+	Tags     Tags
 }
 
 func File(ctx context.Context, path string, o Options) (*Result, error) {
@@ -94,8 +113,8 @@ func goFile(ctx context.Context, path string, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	pr, err := e.File(ctx, path, pipeline.Options{BPMRange: o.BPMRange, NoCue: o.NoCue, NoKey: o.NoKey, NoPhrase: o.NoPhrase,
-		PriorKey: o.PriorKey})
+	pr, err := e.File(ctx, path, pipeline.Options{BPMRange: o.BPMRange, NoCue: o.NoCue, NoKey: o.NoKey, NoLoudness: o.NoLoudness,
+		NoPhrase: o.NoPhrase, NoWaveform: o.NoWaveform, PriorKey: o.PriorKey})
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +124,12 @@ func goFile(ctx context.Context, path string, o Options) (*Result, error) {
 	}
 	if pr.Phrase != nil {
 		r.setPhrase(pr.Phrase)
+	}
+	if pr.Waveform != nil {
+		r.setWaveform(pr.Waveform.Tags())
+	}
+	if l := pr.Loudness; l != nil {
+		r.Loudness = &Loudness{AutoGainDB: l.AutoGainDB, Gain: l.Gain, LUFS: l.LUFS, Peak: l.Peak, SamplePeak: l.SamplePeak}
 	}
 	if pr.Cue != nil {
 		for _, c := range pr.Cue.Rows {
@@ -116,7 +141,7 @@ func goFile(ctx context.Context, path string, o Options) (*Result, error) {
 
 func rekordboxFile(ctx context.Context, path string, o Options) (*Result, error) {
 	rr, err := rekordbox.Analyze(ctx, path, rekordbox.Options{BPMRange: o.BPMRange, NoCue: o.NoCue, NoKey: o.NoKey,
-		NoPhrase: o.NoPhrase, PriorKey: o.PriorKey})
+		NoPhrase: o.NoPhrase, NoWave: o.NoWaveform && o.NoLoudness, PriorKey: o.PriorKey})
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +159,12 @@ func rekordboxFile(ctx context.Context, path string, o Options) (*Result, error)
 	}
 	for _, c := range rr.Cues {
 		r.Cues = append(r.Cues, Cue(c))
+	}
+	if !o.NoWaveform {
+		r.setWaveform(rr.Waveform)
+	}
+	if l := rr.Loudness; l != nil && !o.NoLoudness {
+		r.Loudness = &Loudness{AutoGainDB: l.AutoGainDB, Gain: l.Gain, LUFS: l.LUFS, Peak: l.Peak, SamplePeak: l.SamplePeak}
 	}
 	return r, nil
 }
@@ -155,16 +186,30 @@ func (r *Result) setPhrase(p *phrase.Result) {
 	r.Tags.PSSI = p.PSSI()
 }
 
+func (r *Result) setWaveform(t map[string][]byte) {
+	r.Tags.PWAV, r.Tags.PWV2, r.Tags.PWV3, r.Tags.PWV4 = t["PWAV"], t["PWV2"], t["PWV3"], t["PWV4"]
+	r.Tags.PWV5, r.Tags.PWV6, r.Tags.PWV7, r.Tags.PWVC = t["PWV5"], t["PWV6"], t["PWV7"], t["PWVC"]
+}
+
 func Compare(a, b *Result) map[string]bool {
 	return map[string]bool{
-		"beats": slices.Equal(a.Beats, b.Beats),
-		"bpm":   a.BPM == b.BPM,
-		"cues":  slices.Equal(a.Cues, b.Cues),
-		"key":   (a.Key == nil) == (b.Key == nil) && (a.Key == nil || *a.Key == *b.Key),
+		"beats":    slices.Equal(a.Beats, b.Beats),
+		"bpm":      a.BPM == b.BPM,
+		"cues":     slices.Equal(a.Cues, b.Cues),
+		"key":      (a.Key == nil) == (b.Key == nil) && (a.Key == nil || *a.Key == *b.Key),
+		"loudness": (a.Loudness == nil) == (b.Loudness == nil) && (a.Loudness == nil || *a.Loudness == *b.Loudness),
 		"phrase": (a.Phrase == nil) == (b.Phrase == nil) && (a.Phrase == nil || a.Phrase.EndBeat == b.Phrase.EndBeat &&
 			a.Phrase.Mood == b.Phrase.Mood && slices.Equal(a.Phrase.Entries, b.Phrase.Entries)),
 		"pqt2": bytes.Equal(a.Tags.PQT2, b.Tags.PQT2),
 		"pqtz": bytes.Equal(a.Tags.PQTZ, b.Tags.PQTZ),
 		"pssi": bytes.Equal(a.Tags.PSSI, b.Tags.PSSI),
+		"pwav": bytes.Equal(a.Tags.PWAV, b.Tags.PWAV),
+		"pwv2": bytes.Equal(a.Tags.PWV2, b.Tags.PWV2),
+		"pwv3": bytes.Equal(a.Tags.PWV3, b.Tags.PWV3),
+		"pwv4": bytes.Equal(a.Tags.PWV4, b.Tags.PWV4),
+		"pwv5": bytes.Equal(a.Tags.PWV5, b.Tags.PWV5),
+		"pwv6": bytes.Equal(a.Tags.PWV6, b.Tags.PWV6),
+		"pwv7": bytes.Equal(a.Tags.PWV7, b.Tags.PWV7),
+		"pwvc": bytes.Equal(a.Tags.PWVC, b.Tags.PWVC),
 	}
 }

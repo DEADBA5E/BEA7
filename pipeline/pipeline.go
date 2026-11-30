@@ -10,15 +10,19 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/cue"
 	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
+	"github.com/DEADBA5E/DEADBEA7/waveform"
 )
 
 type Options struct {
-	BPMRange int
-	NoCue    bool
-	NoKey    bool
-	NoPhrase bool
-	PriorKey int
+	BPMRange   int
+	NoCue      bool
+	NoKey      bool
+	NoLoudness bool
+	NoPhrase   bool
+	NoWaveform bool
+	PriorKey   int
 }
 
 type Stages struct {
@@ -34,12 +38,14 @@ type Stages struct {
 }
 
 type Result struct {
-	BPM    int32
-	Beats  []grid.DetailedBeatInfo
-	Cue    *cue.Result
-	Key    *key.Result
-	Phrase *phrase.Result
-	Stages Stages
+	BPM      int32
+	Beats    []grid.DetailedBeatInfo
+	Cue      *cue.Result
+	Key      *key.Result
+	Loudness *loudness.Result
+	Phrase   *phrase.Result
+	Stages   Stages
+	Waveform *waveform.Result
 }
 
 type Decoder interface {
@@ -62,12 +68,22 @@ type CueAnalyzer interface {
 	Cues(ctx context.Context, path string, d *Decoded, beats []grid.DetailedBeatInfo, p *phrase.Result) (*cue.Result, error)
 }
 
+type WaveformAnalyzer interface {
+	Waveform(ctx context.Context, d *Decoded) (*waveform.Result, error)
+}
+
+type LoudnessAnalyzer interface {
+	Loudness(ctx context.Context, d *Decoded) (*loudness.Result, error)
+}
+
 type Engine struct {
-	Beat    BeatAnalyzer
-	Cue     CueAnalyzer
-	Decoder Decoder
-	Key     KeyAnalyzer
-	Phrase  PhraseAnalyzer
+	Beat     BeatAnalyzer
+	Cue      CueAnalyzer
+	Decoder  Decoder
+	Key      KeyAnalyzer
+	Loudness LoudnessAnalyzer
+	Phrase   PhraseAnalyzer
+	Waveform WaveformAnalyzer
 }
 
 func New(p *assets.Pack) (*Engine, error) {
@@ -75,7 +91,7 @@ func New(p *assets.Pack) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Engine{Beat: g, Cue: g, Decoder: g, Key: g, Phrase: g}, nil
+	return &Engine{Beat: g, Cue: g, Decoder: g, Key: g, Loudness: g, Phrase: g, Waveform: g}, nil
 }
 
 var (
@@ -114,15 +130,22 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	r := &Result{}
+	var wg sync.WaitGroup
+	var waveErr, loudErr, keyErr error
+	if !o.NoWaveform {
+		wg.Go(func() { r.Waveform, waveErr = e.Waveform.Waveform(ctx, d) })
+	}
+	if !o.NoLoudness {
+		wg.Go(func() { r.Loudness, loudErr = e.Loudness.Loudness(ctx, d) })
+	}
 	s, err := e.Beat.Beats(ctx, d)
 	if err != nil {
+		wg.Wait()
 		return nil, err
 	}
-	r := &Result{Stages: *s}
+	r.Stages = *s
 	r.Beats, r.BPM = s.Grid(o.BPMRange)
-
-	var wg sync.WaitGroup
-	var keyErr error
 	if !o.NoKey {
 		wg.Go(func() {
 			if keyErr = ctx.Err(); keyErr == nil {
@@ -134,6 +157,12 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 	wg.Wait()
 	if keyErr != nil {
 		return nil, errors.Wrap(keyErr, "key")
+	}
+	if waveErr != nil {
+		return nil, errors.Wrap(waveErr, "waveform")
+	}
+	if loudErr != nil {
+		return nil, errors.Wrap(loudErr, "loudness")
 	}
 	if err != nil {
 		return nil, err

@@ -57,7 +57,7 @@ memoizes it per process with the defaults (`$RB_APP` or `/Applications/rekordbox
 `MacOS/fullh <abs path>` as a subprocess, one process per track, and parses its JSON stdout into a
 `Result`. `Options`: `BPMRange` (index, 0 = default 1), `NoKey`, `NoPhrase`, `NoCue`, `PriorKey`. The
 environment passed to the driver: `FULLH_APP` (the bundle's `Contents`, where the models are read),
-`FULLH_RANGE`, `FULLH_PRIORKEY`, `FULLH_NOKEY` / `FULLH_NOPHRASE` / `FULLH_NOCUE`; inherited
+`FULLH_RANGE`, `FULLH_PRIORKEY`, `FULLH_NOKEY` / `FULLH_NOPHRASE` / `FULLH_NOCUE` / `FULLH_NOWAVE`; inherited
 `FULLH_*` and `LIBRB` are dropped. `FULLH_FZ=0` (flush-to-zero off) is still read by the driver for
 experiments but is not exposed.
 
@@ -106,8 +106,33 @@ itself is not used: it needs the DB, a DataSource, the job manager and a juce th
    * cue: mono `(R+L)·0.5f` (memcpy for mono) → `CuePointPredictor::setData` @0x101b65598. The
      predictor is constructed first with `CuePointPredictor(xgb, cnn, sr, false)` @0x101b62a84, and
      the two model paths are libc++ long-mode `std::string`s that point into the app bundle.
+   * waveform: `WaveCreator::readWaveData(L, R, n)` @0x100d64a4c on the same blocks, right after
+     `SetSample` (analyze @0x100153728). The creator is built before the loop as
+     `WaveCreator(reader, 2·sr)` @0x100d62df4 (0x8560 bytes; analyze @0x100151eb4).
+   * loudness: `LoudnessAnalyzer::addBuffer(L, R, n, 0x8000)` @0x101361498 on every `stride`-th block
+     (block index from 0), `stride = min(total/sr/30 + 1, 16)` (analyze @0x10015206c, @0x100153744).
+     The analyzer is `LoudnessAnalyzer()` @0x1013613d4 (0x28 bytes) + `init(2, sr)` @0x10136143c.
    * key: L/R blend `fmaf(R, s9, L·s10)` (09 §2), then `BALibWrapper::Resample` @0x101f78f40 into the
      decimated key buffer.
+3b. **Waveforms and loudness**, as analyze does after the loop (@0x1001533b0, @0x100153a48,
+   @0x100154bb4, @0x100154f44). The `notify*` conversions are re-stated in C; the tag layouts are
+   `CMusicAnalyzeFile`'s (15-waveform-mono, 16-waveform-color):
+   * PWAV: `GetLoudWave` @0x101f7928c → 400 `BA_WaveInfo {float height; u32 color}`; byte =
+     `(u64)(float)V_Devide(height) | color<<5` with `CBeatAnalyzeLib::V_Devide` @0x10015a338 on the
+     singleton (`SingletonHolder::get` @0x10015d478, holder @0x105749698) (`notifyLoud` @0x100157478).
+   * PWV2: `GetDotsWave` @0x101f792bc → 100 entries; byte = 1 if `(long)height` is 0, else the first
+     of 15..3 whose threshold (0x50c2 … 0x517) it exceeds, else 2 (`notifyDots` @0x100157580).
+   * PWV3: `GetZoomWave(NULL)` @0x101f792ec gives the count, a second call the entries; byte =
+     `(int)height | color<<5` (`notifyZoom` @0x1001579b8).
+   * `WaveCreator::createWave(1, 1, 1, 1)` @0x100d62efc, then PWV4 from `getWholeWaveData`
+     @0x100d65abc (1200 × 6 floats; byte = `(int)((float)(v·128)·(1/32768))`, `notifyWhole`
+     @0x100159328 with scale 32768); PWV5 from the colour-zoom buffer (count +0x670, pointer +0x678;
+     raw little-endian `r | g<<3 | b<<6 | h<<9` → big-endian `r<<13 | g<<10 | b<<7 | h<<2`); PWV6 =
+     the 3600 bytes at +0x7738; PWV7 = the 3-byte entries at +0x8558 (count +0x8550); PWVC = the three
+     u16 at +0x8548 (`getWaveNormalizeCoef`), big-endian.
+   * Loudness: `calcLoudness(&lufs)` @0x101361694 and `calcSamplePeak(&peak)` @0x1013616ec (0 = ok),
+     `auto_gain_db = trackLoudness2AutoGaindB(lufs)` @0x1013617a8 (= −10 − lufs), master.db's
+     `gain = (float)__exp10(auto_gain_db·0.05)` and `peak = (float)peak` (17-loudness).
 4. **Beat**: the real `AnalyzeJobBeatDetector::highPrecisionBeatAnalyze` @0x10234a064 on a
    hand-built detector (§3). Internally it calls `GetBpm/GetBeatNum/GetOffsetCalc` on the legacy
    wrapper and `SetBpmHendou`. Then `madmom::analyze(dir7, dir8, std::string path, sr, offset,
@@ -178,6 +203,13 @@ rows). `TestWired/compare` finds the `go` backend's `analyze.Result` identical o
 (*) 241389004: the analysis gives Dm, which the test expects. The DB holds D, a cloud-downloaded key
 rather than this machine's analysis, so the golden records Dm.
 
+Waveforms and loudness (§2 step 3b), against the app's own files: on 25 library tracks (4 M4A, 6 MP3,
+15 FLAC) and the 16 Wired MP3s, every waveform tag equals the app's ANLZ `.DAT`/`.EXT`/`.2EX` tag byte
+for byte, and gain and peak equal master.db's `djmdMixerParam`, except two tracks whose library
+analysis differs in a few entries: 172106815 (FLAC; 2 PWAV and 2 PWV5 entries) and 241389004 (Wired;
+2 PWV5 and 1 PWV7 entries, each off by one level). The harness gives the same with FPCR.FZ off; the
+cause is open. `internal/golden/wave.json` records the harness's output.
+
 The v0 spike (same driver, built by `make_dylib.py`) also matched 5/5 collection FLAC grids and DB BPMs,
 including 70942706 (legacy BPM 143.50 → final 75.49, 96 beats, so convertToMicrosec halves it) and
 the 44.1 kHz FLACs. FLAC cues have no MPEG fields (bitrate ≠ 0 / not MP3).
@@ -231,7 +263,7 @@ The TF SavedModel is reloaded by every `madmom::analyze` call.
 
 ## 7. Not yet covered
 
-* `CBeatAnalyzeThread::analyze` itself, including the DB write, PQT2/PWAV/PVBR tags and vocal
+* `CBeatAnalyzeThread::analyze` itself, including the DB write, PVBR/PVB2 and vocal
   detection (the `vd_param.pb` model). fullh re-sequences the thread's steps around the app's
   functions instead.
 * M4A/AAC (the two-reader split in 13-aac §7 is handled by the app's readers, but no AAC golden was

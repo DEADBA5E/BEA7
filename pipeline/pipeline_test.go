@@ -191,6 +191,8 @@ func BenchmarkStages(b *testing.B) {
 		{"key", func() error { _, err := e.Key.Key(ctx, d, r.Beats, r.BPM); return err }},
 		{"phrase", func() error { _, err := e.Phrase.Phrase(ctx, d, r.Beats, r.BPM, 0); return err }},
 		{"cue", func() error { _, err := e.Cue.Cues(ctx, path, d, r.Beats, r.Phrase); return err }},
+		{"waveform", func() error { _, err := e.Waveform.Waveform(ctx, d); return err }},
+		{"loudness", func() error { _, err := e.Loudness.Loudness(ctx, d); return err }},
 		{"file", func() error { _, err := e.File(ctx, path, Options{}); return err }},
 	}
 	for _, s := range stages {
