@@ -19,6 +19,7 @@ static void sincosf_range(uint32_t start, uint32_t n, uint32_t *s, uint32_t *c) 
 }
 static void log10_slice(const double *x, double *y, long n) { for (long i = 0; i < n; i++) y[i] = log10(x[i]); }
 static void exp10_slice(const double *x, double *y, long n) { for (long i = 0; i < n; i++) y[i] = __exp10(x[i]); }
+static void sincos_stret(double x, double *s, double *c) { struct __double2 r = __sincos_stret(x); *s = r.__sinval; *c = r.__cosval; }
 */
 import "C"
 import "unsafe"
@@ -58,9 +59,17 @@ func LogfRange(start uint32, out []uint32) {
 	C.logf_range(C.uint32_t(start), C.uint32_t(len(out)), (*C.uint32_t)(unsafe.Pointer(&out[0])))
 }
 
+func Sincos(x float64) (s, c float64) {
+	var cs, cc C.double
+	C.sincos_stret(C.double(x), &cs, &cc)
+	return float64(cs), float64(cc)
+}
+
 func SincosfRange(start uint32, s, c []uint32) {
 	if len(s) == 0 {
 		return
 	}
 	C.sincosf_range(C.uint32_t(start), C.uint32_t(len(s)), (*C.uint32_t)(unsafe.Pointer(&s[0])), (*C.uint32_t)(unsafe.Pointer(&c[0])))
 }
+
+func Sinh(x float64) float64 { return float64(C.sinh(C.double(x))) }

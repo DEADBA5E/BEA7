@@ -163,6 +163,132 @@ github.com/DEADBA5E/DEADBEA7/internal/audio/resample
     upsampling
       22050-44100
       8000-16000
+github.com/DEADBA5E/DEADBEA7/internal/beat/ba2
+  TestAnalyzer
+    click
+      120bpm-44100
+      128bpm-48000-dynamic
+      174bpm-44100
+    rates
+      32000
+      44100
+      48000
+    scale
+      clip
+      half
+      half-lsb
+      inf
+      lsb
+      minus-1.5-lsb
+      minus-clip
+      minus-inf
+      minus-lsb
+      minus-one
+      nan
+      one
+      zero
+    scale-dump [slow]
+      scale
+    streaming [slow]
+      click120_44k
+      click128_48k
+      click128_48k_varied
+      click174_44k_hot
+      click95_48k
+      empty_44k
+      intro_44k
+      intro_48k
+      silence_48k
+      tiny_44k
+    synth [slow]
+      click120_44k
+      click128_48k
+      click128_48k_varied
+      click174_44k_hot
+      click95_48k
+      empty_44k
+      intro_44k
+      intro_48k
+      silence_48k
+      tiny_44k
+    wired [slow]
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestBeatInfo
+    bundled
+      pw10_5
+      pw3_1
+      short0
+      short1
+      short70
+      short9
+      syn_120.0_noenv
+    recorded [slow]
+      RB_BIA_CASES
+    selfcheck [slow]
+      syn_120.0_1_60
+      syn_128.0_1_60
+      syn_174.0_1_60
+      syn_75.3_1_60
+      syn_93.7_1_60
+    wired [slow]
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestBeatInfoUnits
+    bundled
+      decide
+      findNear
+      gapCorrect2
+    recorded [slow]
+      decide
+      findNear
+      gapCorrect2
+  TestEnvelopeMaker
+    wired [slow]
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
 github.com/DEADBA5E/DEADBEA7/internal/beat/beatnet
   TestKernels
     contract
@@ -448,6 +574,46 @@ github.com/DEADBA5E/DEADBEA7/internal/beat/dbn
       75837571
       76160460
       79570927
+github.com/DEADBA5E/DEADBEA7/internal/beat/focus
+  TestAnalyzeFocus
+    click
+      120bpm-44100
+      135bpm-48000
+    collection
+      43193276_halfbeat-stale
+      58790853_halfbeat-stale
+      70942706_uba-len
+      9215957_halfbeat-stale
+      92411257_uba-len
+    wired [slow]
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestRecordedCases
+    bundled
+      findpeaks
+      findpos
+      offset
+    recorded [slow]
+      adjust
+      findpeaks
+      findpos
+      focus
+      offset
+      tail
 github.com/DEADBA5E/DEADBEA7/internal/beat/frontend
   TestAnalysisWindow
     cases
@@ -521,6 +687,40 @@ github.com/DEADBA5E/DEADBEA7/internal/beat/grid
       convert
   TestWired
     grid
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/internal/beat/uba
+  TestUnitBeatAdjust
+    click
+      120bpm-44100
+      128bpm-48000
+    filters
+      hp1d-0.5-344.53125
+      hp2d-2000-11025
+      lp2d-1000-12000
+      lp2d-150-44100
+      lp2d-25-11025
+      lp2d-5-375
+    rates
+      22050
+      32000
+      44100
+      48000
+    wired [slow]
       110014017
       15495181
       17765000
