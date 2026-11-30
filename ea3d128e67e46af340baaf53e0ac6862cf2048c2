@@ -1,0 +1,24 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "93f033bd19497ac981b0fff563f4122ba306f31c",
+  "cost_usd": 1.3860949000000002,
+  "findings": [
+    {
+      "file": "pipeline/backend.go",
+      "line": 184,
+      "message": "The per-stage Beats call passes bpmRange straight to s.Grid without the 1..10 check that Engine.Analyze makes, and grid.ConvertToMicrosec quietly turns an out-of-range index into 1. So `-range 11 -cache` or any `-stage` run returns range-1 results where a whole-track run fails, and those results are cached under range 11. Validate the range in engineBackend.Beats, or in Compose before decoding.",
+      "severity": "blocking"
+    },
+    {
+      "file": "pipeline/backend.go",
+      "line": 130,
+      "message": "In a long-lived plugin, decoded() can store a track after Release for it has already run. A failed stage now cancels the others, so the client may return and send Release while a cancelled Key/Phrase RPC is still running ReadPCM on the server. A Decode that finishes on the server after the client's context is cancelled is never released at all. Each case leaves a whole decoded track (hundreds of MB) in audioCache for the rest of the process. Skip the insert once the call's context is done, or have Release mark the path as gone.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range adds pluggable backends over go-plugin/gRPC, per-stage calls through a shared PCM file, stage-by-stage composition and a content-keyed stage cache. The latest commit's decode-error attribution is correct. Two problems remain: per-stage runs accept a BPM range the whole-track path rejects, and a plugin can keep decoded tracks in memory after a cancelled run.",
+  "tree": "ea3d128e67e46af340baaf53e0ac6862cf2048c2",
+  "version": 1
+}
