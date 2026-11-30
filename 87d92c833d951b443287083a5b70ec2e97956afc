@@ -1,0 +1,24 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "9592cb020b2383cba74df4edd96be48410ff3c73",
+  "cost_usd": 2.2707702000000003,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 119,
+      "message": "scoreTrack discards the pipeline error and only prints ERROR in the TSV. Users running corpus over a large collection cannot tell why a track failed: an unsupported format, a missing m4a backend on Linux, a decode error or a Focus error all look the same. Print the error to stderr with the track path, as analyze and compare already do.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 70,
+      "message": "corpusTracks has no test. It matches ANLZ files to audio by base name and skips names that are not unique on either side, and that is the tricky part. It can be tested without rekordbox data by writing small ANLZ fixtures to a temp tree. Without a test, a regression could silently drop tracks or score the wrong audio against an analysis.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds the public analyze package (one Result from either the go or rekordbox backend, plus Compare and the JSON schema), the deadbea7 analyze, compare and corpus commands, and the contract files. The backend wiring and option mapping look correct and consistent between the two backends, and the change appears safe.",
+  "tree": "87d92c833d951b443287083a5b70ec2e97956afc",
+  "version": 1
+}
