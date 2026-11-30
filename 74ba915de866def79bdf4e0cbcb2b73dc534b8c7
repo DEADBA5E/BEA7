@@ -1,0 +1,18 @@
+{
+  "base": "99aa156482ee226b9c7ba797af2599ba89626654",
+  "commit": "f1a9e24dbd8be38cae371c20b7664c6abe4fe130",
+  "cost_usd": 1.4029152000000003,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/analyze.go",
+      "line": 67,
+      "message": "No test covers the new analyzeAll/-j path. TestRun only has per-file and usage cases, so nothing checks that output keeps argument order when later files finish first, that failures in the middle are reported against the right path, or that cancellation fills the remaining slots. A regression in the semaphore or channel indexing would go unnoticed. Add a TestRun case with -j 2 over several files, including a failing one.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Moves the analysis packages out of internal/, splits pipeline.Engine into swappable stages with key running alongside phrase/cue, parallelizes key detection with native FTZ arithmetic, and adds `analyze -j N`. Frames are combined in their original order and the shared models are stateless, so the change looks safe.",
+  "tree": "74ba915de866def79bdf4e0cbcb2b73dc534b8c7",
+  "version": 1
+}
