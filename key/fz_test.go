@@ -64,3 +64,43 @@ func TestFma32(t *testing.T) {
 		}
 	})
 }
+
+func checkArith(t *testing.T, seed int64, n int) {
+	rng := rand.New(rand.NewSource(seed))
+	rf := func() float32 {
+		switch rng.Intn(5) {
+		case 0:
+			return math.Float32frombits(rng.Uint32())
+		case 1:
+			return math.Float32frombits(rng.Uint32()&0x807fffff | uint32(rng.Intn(4))<<23)
+		case 2:
+			return math.Float32frombits(rng.Uint32()&0x807fffff | uint32(rng.Intn(40)+44)<<23)
+		case 3:
+			return math.Float32frombits(rng.Uint32()&0x807fffff | uint32(rng.Intn(40)+170)<<23)
+		}
+		return float32(rng.NormFloat64())
+	}
+	same := func(a, b float32) bool { return math.Float32bits(a) == math.Float32bits(b) || a != a && b != b }
+	for range n {
+		a, b := rf(), rf()
+		if g, w := add(a, b), c32(float64(a)+float64(b)); !same(g, w) {
+			t.Fatalf("add(%08x, %08x) = %08x, want %08x", math.Float32bits(a), math.Float32bits(b), math.Float32bits(g), math.Float32bits(w))
+		}
+		if g, w := sub(a, b), c32(float64(a)-float64(b)); !same(g, w) {
+			t.Fatalf("sub(%08x, %08x) = %08x, want %08x", math.Float32bits(a), math.Float32bits(b), math.Float32bits(g), math.Float32bits(w))
+		}
+		if g, w := mul(a, b), c32(float64(a)*float64(b)); !same(g, w) {
+			t.Fatalf("mul(%08x, %08x) = %08x, want %08x", math.Float32bits(a), math.Float32bits(b), math.Float32bits(g), math.Float32bits(w))
+		}
+	}
+}
+
+func TestArith(t *testing.T) {
+	t.Run("sample", func(t *testing.T) { checkArith(t, 2, 20000) })
+	t.Run("random", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("50M random operands")
+		}
+		checkArith(t, 1, 50000000)
+	})
+}

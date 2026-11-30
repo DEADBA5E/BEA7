@@ -221,7 +221,6 @@ func CutBeats(out, in []float32, sr int) {
 	br := make([]int, N)
 	makeSintbl(N, st)
 	makeBitrev(N, br)
-	re, im, bs := make([]float32, N), make([]float32, N), make([]float32, hn)
 	mag := make([]float32, nfr*hn+1)
 	ps := make([]float32, nfr*hn+1)
 	pc := make([]float32, nfr*hn+1)
@@ -229,46 +228,49 @@ func CutBeats(out, in []float32, sr int) {
 	if K < 5 {
 		K = 5
 	}
-	for f := 0; f < nfr; f++ {
-		pos := f * hop
-		for i := 0; i < N; i++ {
-			re[i] = mul(win[i], in[pos+i])
-			im[i] = 0
-		}
-		fftLN(N, re, im, st, br)
-		m, s1, c1 := mag[f*hn:], ps[f*hn:], pc[f*hn:]
-		for k := 0; k < hn; k++ {
-			m[k] = sqrt32(fma32(im[k], im[k], mul(re[k], re[k])))
-		}
-		for k := 0; k < hn; k++ {
-			r := re[k]
-			q, d := float32(0), float32(1)
-			if !(r <= f32bits(0x34000000) && r >= f32bits(0xb4000000)) {
-				q = div(im[k], r)
-				d = sqrt32(fma32(q, q, 1))
+	parallel(nfr, func(f0, f1 int) {
+		re, im, bs := make([]float32, N), make([]float32, N), make([]float32, hn)
+		for f := f0; f < f1; f++ {
+			pos := f * hop
+			for i := 0; i < N; i++ {
+				re[i] = mul(win[i], in[pos+i])
+				im[i] = 0
 			}
-			if r < 0 {
-				s1[k] = div(-q, d)
-				c1[k] = div(-1, d)
-			} else {
-				s1[k] = div(q, d)
-				c1[k] = div(1, d)
+			fftLN(N, re, im, st, br)
+			m, s1, c1 := mag[f*hn:], ps[f*hn:], pc[f*hn:]
+			for k := 0; k < hn; k++ {
+				m[k] = sqrt32(fma32(im[k], im[k], mul(re[k], re[k])))
 			}
-		}
-		if N > 9 {
-			for k := 4; k < K; k++ {
-				bs[k] = 0
-				if hi[k] >= lo[k] {
-					bs[k] = sum16(m[lo[k] : hi[k]+1])
+			for k := 0; k < hn; k++ {
+				r := re[k]
+				q, d := float32(0), float32(1)
+				if !(r <= f32bits(0x34000000) && r >= f32bits(0xb4000000)) {
+					q = div(im[k], r)
+					d = sqrt32(fma32(q, q, 1))
+				}
+				if r < 0 {
+					s1[k] = div(-q, d)
+					c1[k] = div(-1, d)
+				} else {
+					s1[k] = div(q, d)
+					c1[k] = div(1, d)
 				}
 			}
-			for k := 4; k < K; k++ {
-				if m[k] < mul(wg[k], bs[k]) {
-					m[k] = 0
+			if N > 9 {
+				for k := 4; k < K; k++ {
+					bs[k] = 0
+					if hi[k] >= lo[k] {
+						bs[k] = sum16(m[lo[k] : hi[k]+1])
+					}
+				}
+				for k := 4; k < K; k++ {
+					if m[k] < mul(wg[k], bs[k]) {
+						m[k] = 0
+					}
 				}
 			}
 		}
-	}
+	})
 	b := f32bits(lpf0Tab[lpfKey{div: N / hop, sr: sr}])
 	a := sub(1, b)
 	tmp, flt := make([]float32, nfr+1), make([]float32, nfr+1)
@@ -288,24 +290,36 @@ func CutBeats(out, in []float32, sr int) {
 			}
 		}
 	}
-	r2, i2 := make([]float32, N+1), make([]float32, N+1)
 	NN := mul(float32(N), float32(N))
 	inv := div(1, NN)
 	sc := mul(float32(hop), f32bits(0x402aaaab))
-	for f := 0; f < nfr; f++ {
-		pos := f * hop
-		for i := range r2 {
-			r2[i], i2[i] = 0, 0
-		}
-		m, s1, c1 := mag[f*hn:], ps[f*hn:], pc[f*hn:]
-		for k := 0; k < hn; k++ {
-			rr, ii := mul(c1[k], m[k]), mul(s1[k], m[k])
-			r2[k], i2[k] = rr, ii
-			r2[N-k], i2[N-k] = rr, -mul(s1[k], m[k])
-		}
-		fftLN(-N, r2, i2, st, br)
-		for i := 0; i < N; i++ {
-			out[pos+i] = fma32(mul(mul(sc, r2[i]), win[i]), inv, out[pos+i])
+	const chunk = 1024
+	frames := make([]float32, min(nfr, chunk)*N)
+	for c0 := 0; c0 < nfr; c0 += chunk {
+		cEnd := min(c0+chunk, nfr)
+		parallel(cEnd-c0, func(f0, f1 int) {
+			r2, i2 := make([]float32, N+1), make([]float32, N+1)
+			for f := c0 + f0; f < c0+f1; f++ {
+				clear(r2)
+				clear(i2)
+				m, s1, c1 := mag[f*hn:], ps[f*hn:], pc[f*hn:]
+				for k := 0; k < hn; k++ {
+					rr, ii := mul(c1[k], m[k]), mul(s1[k], m[k])
+					r2[k], i2[k] = rr, ii
+					r2[N-k], i2[N-k] = rr, -mul(s1[k], m[k])
+				}
+				fftLN(-N, r2, i2, st, br)
+				fr := frames[(f-c0)*N:]
+				for i := 0; i < N; i++ {
+					fr[i] = mul(mul(sc, r2[i]), win[i])
+				}
+			}
+		})
+		for f := c0; f < cEnd; f++ {
+			o, fr := out[f*hop:], frames[(f-c0)*N:]
+			for i := 0; i < N; i++ {
+				o[i] = fma32(fr[i], inv, o[i])
+			}
 		}
 	}
 }

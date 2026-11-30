@@ -1330,6 +1330,9 @@ github.com/DEADBA5E/DEADBEA7/key
       c-major-35s-mono
       c-major-35s-no-grid
       tiled-grid
+  TestArith
+    random [slow]
+    sample
   TestCollection [slow]
     records
       v0-collection

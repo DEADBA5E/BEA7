@@ -67,16 +67,29 @@ func PitchDetect(in []float32, sr8 float32) (int, [13]float32) {
 			}
 			scale[j] = div(fN0, float32(N[j]))
 		}
-		for pos := 0; pos < n-N0; pos += hop {
+		npos := 0
+		if n-N0 > 0 {
+			npos = (n - N0 + hop - 1) / hop
+		}
+		ms := make([]float32, 24*npos)
+		parallel(npos, func(p0, p1 int) {
+			for p := p0; p < p1; p++ {
+				for j := 0; j < 24; j++ {
+					var c, s float32
+					if N[j] >= 1 {
+						c, s = dot16x2(kc[j*N0:], ks[j*N0:], in[p*hop:], N[j])
+					}
+					ms[p*24+j] = mul(scale[j], sqrt32(fma32(s, s, mul(c, c))))
+				}
+			}
+		})
+		for p := 0; p < npos; p++ {
+			pos := p * hop
 			mx := f32bits(0x00800000)
 			w1 := w19
 			w19 = 0
 			for j := 0; j < 24; j++ {
-				var c, s float32
-				if N[j] >= 1 {
-					c, s = dot16x2(kc[j*N0:], ks[j*N0:], in[pos:], N[j])
-				}
-				m := mul(scale[j], sqrt32(fma32(s, s, mul(c, c))))
+				m := ms[p*24+j]
 				if mx < m {
 					w19 = j
 				}

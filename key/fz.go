@@ -30,9 +30,24 @@ func z64(d float64) float64 {
 	return d
 }
 
-func add(a, b float32) float32 { return c32(float64(a) + float64(b)) }
-func sub(a, b float32) float32 { return c32(float64(a) - float64(b)) }
-func mul(a, b float32) float32 { return c32(float64(a) * float64(b)) }
+// ! A binary32 sum or difference below 2^-126 is exact, so flushing the native result's subnormals is the
+// ! same as flushing the unrounded value. A product rounds, so one at or below 2^-126 is redone exactly.
+func ftz(r float32) float32 {
+	if b := math.Float32bits(r); b&0x7f800000 == 0 {
+		return math.Float32frombits(b & 0x80000000)
+	}
+	return r
+}
+
+func add(a, b float32) float32 { return ftz(float32(a + b)) }
+func sub(a, b float32) float32 { return ftz(float32(a - b)) }
+func mul(a, b float32) float32 {
+	r := float32(a * b)
+	if math.Float32bits(r)&0x7fffffff <= 0x00800000 && r != 0 {
+		return c32(float64(a) * float64(b))
+	}
+	return r
+}
 func div(a, b float32) float32 { return c32(float64(a) / float64(b)) }
 func sqrt32(a float32) float32 { return c32(math.Sqrt(float64(a))) }
 

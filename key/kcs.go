@@ -103,22 +103,27 @@ func (st *kcsKernels) chroma(in []float32, sr int, sr8 float32, hop int) (ch [12
 	var gmax float32
 	if nfr >= 1 {
 		half0 := int(trunc32(mul(C0, 0.5)))
-		for f := 0; f < nfr; f++ {
-			base := f*hop + half0
-			off := 0
-			for j := 0; j < 72; j++ {
-				var c, s float32
-				Cj := st.C[j]
-				hj := int(trunc32(mul(Cj, 0.5)))
-				if !(base-hj < 0) {
-					if L := int(trunc32(Cj)); L >= 1 {
-						c, s = dot16x2(st.B[off:], st.A[off:], in[base-hj:], L)
+		parallel(nfr, func(f0, f1 int) {
+			for f := f0; f < f1; f++ {
+				base := f*hop + half0
+				off := 0
+				for j := 0; j < 72; j++ {
+					var c, s float32
+					Cj := st.C[j]
+					hj := int(trunc32(mul(Cj, 0.5)))
+					if !(base-hj < 0) {
+						if L := int(trunc32(Cj)); L >= 1 {
+							c, s = dot16x2(st.B[off:], st.A[off:], in[base-hj:], L)
+						}
 					}
+					X[j*nfr+f] = mul(sqrt32(fma32(c, c, mul(s, s))), st.D[j])
+					off = int(trunc32(add(C0, float32(off))))
 				}
-				m := mul(sqrt32(fma32(c, c, mul(s, s))), st.D[j])
-				X[j*nfr+f] = m
-				gmax = fmaxnm(gmax, m)
-				off = int(trunc32(add(C0, float32(off))))
+			}
+		})
+		for f := 0; f < nfr; f++ {
+			for j := 0; j < 72; j++ {
+				gmax = fmaxnm(gmax, X[j*nfr+f])
 			}
 		}
 	}
