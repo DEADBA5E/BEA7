@@ -2,7 +2,10 @@ module github.com/DEADBA5E/DEADBEA7
 
 go 1.27.3
 
-require github.com/DEADBA5E/tools/code v0.0.0-20261130110741-cf4cebb4ac63
+require (
+	github.com/DEADBA5E/tools/code v0.0.0-20261130110741-cf4cebb4ac63
+	golang.org/x/tools v0.53.0
+)
 
 require (
 	github.com/cockroachdb/errors v1.14.0 // indirect
@@ -19,7 +22,6 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
-	golang.org/x/tools v0.53.0 // indirect
 )
 
 tool github.com/DEADBA5E/DEADBEA7/cmd/god
