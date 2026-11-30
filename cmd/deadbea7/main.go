@@ -1,45 +1,47 @@
 package main
 
 import (
-	"flag"
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/assets"
 	"github.com/cockroachdb/errors"
 )
 
+const usage = `usage:
+  deadbea7 analyze [-backend go|rekordbox] [-range N] [-tags] [-no-key] [-no-phrase] [-no-cue] [-prior-key K] FILE...
+  deadbea7 compare [-range N] FILE...
+  deadbea7 corpus [-share DIR] [-music DIR] [-n N] [-seed S]
+  deadbea7 assets [-app rekordbox.app] [-out DIR]`
+
+var errReported = errors.New("errors reported per file")
+
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "deadbea7:", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx, os.Args[1:])
+	stop()
+	if err != nil {
+		if !errors.Is(err, errReported) {
+			fmt.Fprintln(os.Stderr, "deadbea7:", err)
+		}
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
-	if len(args) == 0 || args[0] != "assets" {
-		return errors.New("usage: deadbea7 assets [-app rekordbox.app] [-out dir]")
+func run(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		return errors.New(usage)
 	}
-	fl := flag.NewFlagSet("assets", flag.ContinueOnError)
-	app := fl.String("app", assets.DefaultApp, "rekordbox 7 app bundle to read the assets from")
-	out := fl.String("out", "internal/assets/files", "directory to write the asset pack to")
-	if err := fl.Parse(args[1:]); err != nil {
-		return err
+	switch args[0] {
+	case "analyze":
+		return analyzeCmd(ctx, args[1:])
+	case "assets":
+		return assetsCmd(args[1:])
+	case "compare":
+		return compareCmd(ctx, args[1:])
+	case "corpus":
+		return corpusCmd(ctx, args[1:])
 	}
-	p, err := assets.OpenApp(*app)
-	if err != nil {
-		return err
-	}
-	bad, err := assets.Export(p, *out)
-	if err != nil {
-		return err
-	}
-	for _, m := range bad {
-		fmt.Fprintf(os.Stderr, "deadbea7: %s: digest %s differs from the verified rekordbox 7.2.14 asset\n", m.Name, m.Digest)
-	}
-	if len(bad) > 0 {
-		return errors.Newf("%d file(s) differ from the verified assets; results may not match rekordbox", len(bad))
-	}
-	fmt.Fprintf(os.Stderr, "deadbea7: wrote the asset pack to %s\n", *out)
-	return nil
+	return errors.New(usage)
 }

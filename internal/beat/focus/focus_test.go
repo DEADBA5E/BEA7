@@ -11,20 +11,20 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
 	"github.com/DEADBA5E/DEADBEA7/internal/beat/uba"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/cockroachdb/errors"
 )
 
-func toRecords(in []BeatInfo) []beattest.Record {
-	out := make([]beattest.Record, len(in))
+func toRecords(in []BeatInfo) []fixture.Record {
+	out := make([]fixture.Record, len(in))
 	for i, b := range in {
-		out[i] = beattest.Record{Band: b.I10, C: b.NumBar, Flag: b.B14, Iv: b.Interval, Pos: b.Pos, X4: uint32(b.I4)}
+		out[i] = fixture.Record{Band: b.I10, C: b.NumBar, Flag: b.B14, Iv: b.Interval, Pos: b.Pos, X4: uint32(b.I4)}
 	}
 	return out
 }
 
-func fromRecords(in []beattest.Record) []BeatInfo {
+func fromRecords(in []fixture.Record) []BeatInfo {
 	out := make([]BeatInfo, len(in))
 	for i, r := range in {
 		out[i] = BeatInfo{B14: r.Flag, I10: r.Band, I4: int32(r.X4), Interval: r.Iv, NumBar: r.C, Pos: r.Pos}
@@ -85,7 +85,7 @@ func checkErr(got error, want string) (done bool, err error) {
 
 type envelopes struct {
 	all, high, low []int16
-	tr             beattest.Track
+	tr             fixture.Track
 }
 
 var (
@@ -100,7 +100,7 @@ func trackEnvelopes(t *testing.T, id string) *envelopes {
 	if e, ok := envCache[id]; ok {
 		return e
 	}
-	tr := beattest.Stage(t, "wired", id)
+	tr := fixture.Stage(t, "wired", id)
 	e := &envelopes{all: tr.I16(t, "ba2_pdata_all.i16"), high: tr.I16(t, "ba2_pdata_high.i16"), low: tr.I16(t, "ba2_pdata_low.i16"), tr: tr}
 	envCache[id] = e
 	return e
@@ -396,7 +396,7 @@ func checkCases(t *testing.T, fsys fs.FS, kind string) {
 
 func TestRecordedCases(t *testing.T) {
 	t.Run("bundled", func(t *testing.T) {
-		fsys := beattest.Bundle(t, "testdata/cases.tar.gz")
+		fsys := fixture.Bundle(t, "testdata/cases.tar.gz")
 		for _, kind := range []string{"findpeaks", "findpos", "offset"} {
 			t.Run(kind, func(t *testing.T) {
 				checkCases(t, fsys, kind)
@@ -407,7 +407,7 @@ func TestRecordedCases(t *testing.T) {
 		if testing.Short() {
 			t.Skip("every recorded case, including 1183 whole-track analyzeFocus runs")
 		}
-		fsys := os.DirFS(beattest.Dir(t, "RB_FOCUS_CASES", "focus_cases"))
+		fsys := os.DirFS(fixture.Dir(t, "RB_FOCUS_CASES", "focus_cases"))
 		for _, kind := range []string{"adjust", "findpeaks", "findpos", "focus", "offset", "tail"} {
 			t.Run(kind, func(t *testing.T) {
 				checkCases(t, fsys, kind)
@@ -448,7 +448,7 @@ func TestAnalyzeFocus(t *testing.T) {
 			{beats: "e3b0c44298fc1c14", bpmX100: 13500, err: ErrScanHang, f18: 1632, f20: 37, legacyBeats: 37, legacyX100: 13500, name: "135bpm-48000", seconds: 16, sr: 48000},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				pcm := beattest.Click(int(tc.sr), tc.bpmX100, tc.seconds)
+				pcm := fixture.Click(int(tc.sr), tc.bpmX100, tc.seconds)
 				total := int32(len(pcm)/2 - 1)
 				u, err := uba.Create(tc.sr, total)
 				if err != nil {
@@ -467,7 +467,7 @@ func TestAnalyzeFocus(t *testing.T) {
 				if math.Float32bits(r.Bpm) != tc.bpm || r.BpmX100() != tc.x100 || r.Flag != tc.flag {
 					t.Errorf("bpm %#x x100 %d flag %v, want %#x %d %v", math.Float32bits(r.Bpm), r.BpmX100(), r.Flag, tc.bpm, tc.x100, tc.flag)
 				}
-				if got := beattest.Digest(toRecords(r.Beats)); got != tc.beats {
+				if got := fixture.Digest(toRecords(r.Beats)); got != tc.beats {
 					t.Errorf("beat digest %s, want %s", got, tc.beats)
 				}
 				if u.F18 != tc.f18 || u.F20 != tc.f20 || u.F28 != tc.f28 {
@@ -477,7 +477,7 @@ func TestAnalyzeFocus(t *testing.T) {
 		}
 	})
 	t.Run("collection", func(t *testing.T) {
-		fsys := beattest.Bundle(t, "testdata/collection.tar.gz")
+		fsys := fixture.Bundle(t, "testdata/collection.tar.gz")
 		for _, tc := range []struct {
 			id, name string
 			needsUBA bool
@@ -530,7 +530,7 @@ func TestAnalyzeFocus(t *testing.T) {
 			"2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "wired", id)
+				tr := fixture.Stage(t, "wired", id)
 				u := uba.FromEnvelopes(int32(tr.Int("sr")), int32(tr.Int("total")), tr.I16(t, "ba2_pdata_high.i16"), tr.I16(t, "ba2_pdata_low.i16"), tr.I16(t, "ba2_pdata_all.i16"), int32(tr.Map("uba")["f_10"]))
 				state := tr.Map("uba")
 				u.F14, u.F18, u.F20, u.F28 = int32(state["f_14"]), int32(state["f_18"]), int32(state["f_20"]), state["f_28"]

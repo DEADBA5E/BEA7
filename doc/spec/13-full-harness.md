@@ -166,17 +166,17 @@ Calling `highPrecisionBeatAnalyze` directly skips them.
 
 ## 4. Results [V]
 
-`go test ./internal/rekordbox -run TestWired` (the Go backend above), 2026-11-30, Mac16,11 (12 logical
-cores → ORT DOP 6 as on the reference Mac), against `testdata/wired.json` (taken from v0
-`tests/golden/wired`: DB BPM, SHA-256 of the ANLZ PQTZ tag, the PSSI tag, the DB key name and the
-auto-cue rows):
+`go test ./analyze -run TestWired/rekordbox` (this backend through `analyze.File`), 2026-11-30,
+Mac16,11 (12 logical cores → ORT DOP 6 as on the reference Mac), against `internal/golden` (taken from
+v0 `tests/golden/wired`: DB BPM, the ANLZ PQTZ, PQT2 and PSSI tags, the DB key name and the auto-cue
+rows). `TestWired/compare` finds the `go` backend's `analyze.Result` identical on all 16 tracks:
 
 | set | grid (PQTZ, all beats) | DB BPM | key | PSSI (byte 0x1d masked) | auto cues (Kind, InMsec, InFrame, InMpegFrame, InMpegAbs) |
 |---|---|---|---|---|---|
-| Wired, 16 MP3 | **16/16** | **16/16** | **16/16** (*) | **16/16** | **16/16** |
+| Wired, 16 MP3 | **16/16** (PQT2 too) | **16/16** | **16/16** (*) | **16/16** | **16/16** |
 
 (*) 241389004: the analysis gives Dm, which the test expects. The DB holds D, a cloud-downloaded key
-rather than this machine's analysis; the `go` backend's tests exempt it for the same reason.
+rather than this machine's analysis, so the golden records Dm.
 
 The v0 spike (same driver, built by `make_dylib.py`) also matched 5/5 collection FLAC grids and DB BPMs,
 including 70942706 (legacy BPM 143.50 → final 75.49, 96 beats, so convertToMicrosec halves it) and

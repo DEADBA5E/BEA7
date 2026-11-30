@@ -5,8 +5,8 @@ that the analysis consumes (beat grid, key, phrase), plus the reader-side sample
 That converter applies to every format whose reader rate is not the decode rate.
 
 Go: `internal/audio/m4a` (FileReadMp4 + decoder backends), `internal/audio/resample`
-(SampleRateConverter), `internal/audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 belongs
-to the analysis entry point (`analyze`). In v0 these were `internal/m4a`, `internal/src`,
+(SampleRateConverter), `internal/audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 is
+`internal/pipeline.Decode`. In v0 these were `internal/m4a`, `internal/src`,
 `internal/flacread`, `internal/pipeline` and the `tools/m4adump` comparison tool.
 
 Legend as elsewhere: **[V]** read from the code, **[E]** confirmed empirically against the app's own

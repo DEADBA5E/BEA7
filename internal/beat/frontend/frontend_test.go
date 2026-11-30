@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/stages"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 func f32(b uint32) float32 { return math.Float32frombits(b) }
@@ -157,7 +157,7 @@ func TestWired(t *testing.T) {
 			{name: "79570927", want: "4ffadbbc18c75f51d7fa479745467feaa6c63922b83d1e5c30a0c95fe67cf67b"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				tr := stages.Load(t, "wired", tc.name)
+				tr := fixture.Stage(t, "wired", tc.name)
 				start, count := AnalysisWindow(tr.Int("n"), tr.Int("sr"), false, tr.Int("offset"))
 				pcm := tr.I16(t, "pcm.s16")
 				L, R := make([]float32, count), make([]float32, count)
@@ -169,7 +169,7 @@ func TestWired(t *testing.T) {
 				for _, v := range MonoMix(L, R) {
 					b = append(b, byte(math.Float32bits(v)), byte(math.Float32bits(v)>>8), byte(math.Float32bits(v)>>16), byte(math.Float32bits(v)>>24))
 				}
-				if got := stages.SHA256(b); got != tc.want {
+				if got := fixture.SHA256(b); got != tc.want {
 					t.Errorf("model input %s, want %s", got, tc.want)
 				}
 			})

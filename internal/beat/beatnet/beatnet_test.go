@@ -18,7 +18,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/internal/assets"
 	"github.com/DEADBA5E/DEADBEA7/internal/beat/frontend"
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/stages"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 var models sync.Map
@@ -335,8 +335,8 @@ func wiredRefs(t *testing.T) map[string]wiredRef {
 
 func wiredInput(t *testing.T, id string, ref wiredRef) []float32 {
 	t.Helper()
-	tr := stages.Load(t, "wired", id)
-	if got := stages.SHA256(tr.Bytes(t, "model_in.f32")); got != ref.In {
+	tr := fixture.Stage(t, "wired", id)
+	if got := fixture.SHA256(tr.Bytes(t, "model_in.f32")); got != ref.In {
 		t.Fatalf("model_in.f32 digest %s, want %s", got, ref.In)
 	}
 	return tr.F32(t, "model_in.f32")
@@ -424,7 +424,7 @@ func TestWired(t *testing.T) {
 }
 
 func checkChunks(t *testing.T, base *Model, id string, ref wiredRef) {
-	tr := stages.Load(t, "wired", id)
+	tr := fixture.Stage(t, "wired", id)
 	pcm := tr.I16(t, "pcm.s16")
 	n := len(pcm)/2 - 1
 	L, R := make([]float32, n), make([]float32, n)

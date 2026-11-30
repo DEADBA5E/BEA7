@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/DEADBA5E/DEADBEA7/internal/assets"
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
 	"github.com/DEADBA5E/DEADBEA7/internal/cue/model"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/phrase"
 )
 
@@ -42,7 +42,7 @@ type dump struct {
 
 func loadDump(t *testing.T, id string) dump {
 	t.Helper()
-	d := dump{dir: filepath.Join(beattest.Dir(t, "RB_STAGES", "stages"), "cue", "wired", id), id: id}
+	d := dump{dir: filepath.Join(fixture.Dir(t, fixture.EnvStages, "stages"), "cue", "wired", id), id: id}
 	b, err := os.ReadFile(filepath.Join(d.dir, "meta.json"))
 	if err != nil {
 		t.Skipf("no cue stage dump for %s (set RB_STAGES to the directory holding cue/)", id)
@@ -101,16 +101,7 @@ func (d dump) fed(t *testing.T) ([]float32, []float32) {
 }
 
 func wiredAudio(t *testing.T, d dump) string {
-	dir := os.Getenv("RB_WIRED")
-	if dir == "" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, "Downloads", "The_WIRED_CD_Rip_Sample_Mash_Share-2769")
-	}
-	p := filepath.Join(dir, filepath.Base(d.meta.Path))
-	if _, err := os.Stat(p); err != nil {
-		return ""
-	}
-	return p
+	return filepath.Join(fixture.Wired(t), filepath.Base(d.meta.Path))
 }
 
 func (d dump) input(t *testing.T, L, R []float32) Input {
@@ -252,9 +243,6 @@ func TestWired(t *testing.T) {
 				if want := rowsString(d.wantRows()); want != tc.rows {
 					t.Fatalf("dump rows %s differ from the recorded DB rows", want)
 				}
-				if in.Path == "" {
-					t.Skip("Wired MP3 not found (set RB_WIRED): PVBR and rows not checked")
-				}
 				mf, err := ScanMpegFile(in.Path)
 				if err != nil {
 					t.Fatal(err)
@@ -285,9 +273,6 @@ func TestWired(t *testing.T) {
 				if !bitsEqual32(r.Detail.XGBOut, d.f32(t, "xgb_out.f32")) {
 					t.Errorf("xgb outputs differ from the app's")
 				}
-				if in.Path == "" {
-					t.Skip("Wired MP3 not found (set RB_WIRED): rows not checked")
-				}
 				if got, want := rowsString(r.Rows), rowsString(d.wantRows()); got != want {
 					t.Errorf("rows %s, DB %s", got, want)
 				}
@@ -298,7 +283,7 @@ func TestWired(t *testing.T) {
 		for _, id := range []string{"110014017", "15495181", "17765000", "186220684", "209453219", "230060979", "241389004", "258455905", "2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927"} {
 			t.Run(id, func(t *testing.T) {
 				d := loadDump(t, id)
-				b, err := os.ReadFile(filepath.Join(beattest.Dir(t, "RB_STAGES", "stages"), "phrase", "wired", id, "meta.json"))
+				b, err := os.ReadFile(filepath.Join(fixture.Dir(t, fixture.EnvStages, "stages"), "phrase", "wired", id, "meta.json"))
 				if err != nil {
 					t.Skip("no phrase stage dump")
 				}

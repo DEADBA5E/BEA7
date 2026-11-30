@@ -96,19 +96,13 @@ func TestOutput(t *testing.T) {
 		}
 	})
 	t.Run("no-phrase", func(t *testing.T) {
-		for _, tc := range []struct{ in, name string }{
-			{`{"sr": 48000, "beats": [[1,12800,100,0]], "key": -1, "pssi": "", "phrase_state": -1}`, "disabled"},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				r, err := ParseOutput([]byte(tc.in))
-				if err != nil {
-					t.Fatal(err)
-				}
-				p, err := r.Phrase()
-				if r.PSSI != nil || p != nil || err != nil || r.Key != -1 {
-					t.Errorf("PSSI %x, phrase %v, err %v, key %d", r.PSSI, p, err, r.Key)
-				}
-			})
+		r, err := ParseOutput([]byte(`{"sr": 48000, "beats": [[1,12800,100,0]], "key": -1, "pssi": "", "phrase_state": -1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := r.Phrase()
+		if r.PSSI != nil || p != nil || err != nil || r.Key != -1 {
+			t.Errorf("PSSI %x, phrase %v, err %v, key %d", r.PSSI, p, err, r.Key)
 		}
 	})
 }

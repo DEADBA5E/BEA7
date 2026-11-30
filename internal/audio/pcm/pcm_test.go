@@ -5,19 +5,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
+
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 func stageFile(t *testing.T, set, id, name string) []byte {
 	t.Helper()
-	root := os.Getenv("RB_STAGES")
-	if root == "" {
-		_, file, _, _ := runtime.Caller(0)
-		root = filepath.Join(filepath.Dir(file), "..", "..", "..", ".cache", "stages")
-	}
-	b, err := os.ReadFile(filepath.Join(root, set, id, name))
+	b, err := os.ReadFile(filepath.Join(fixture.Dir(t, fixture.EnvStages, "stages"), set, id, name))
 	if err != nil {
 		t.Skipf("no stage dump (set RB_STAGES): %v", err)
 	}

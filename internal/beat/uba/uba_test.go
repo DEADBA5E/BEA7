@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 func coefficients(f *Biquad2D) []float64 { return []float64{f.B0, f.B1, f.B2, f.A0, f.A1, f.A2} }
@@ -54,7 +54,7 @@ func TestUnitBeatAdjust(t *testing.T) {
 			}, name: "hp1d-0.5-344.53125", want: "5a621f82824466f0"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				if got := beattest.Digest(tc.coefficients()); got != tc.want {
+				if got := fixture.Digest(tc.coefficients()); got != tc.want {
 					t.Errorf("coefficients %v: digest %s, want %s", tc.coefficients(), got, tc.want)
 				}
 			})
@@ -74,7 +74,7 @@ func TestUnitBeatAdjust(t *testing.T) {
 			{all: "ffc63ebe303a31c7", bpmX100: 12800, f10: 144000, f1c: 143999, high: "8c381f7207dcc438", low: "42fb4e099f265a8f", name: "128bpm-48000", offset: 202500, sr: 48000, wave: 0x40b66a0000000000},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				pcm := append(make([]int16, 2*int(tc.sr)*6), beattest.Click(int(tc.sr), tc.bpmX100, 6)...)
+				pcm := append(make([]int16, 2*int(tc.sr)*6), fixture.Click(int(tc.sr), tc.bpmX100, 6)...)
 				total := int32(len(pcm)/2 - 1)
 				u, err := Create(tc.sr, total)
 				if err != nil {
@@ -88,7 +88,7 @@ func TestUnitBeatAdjust(t *testing.T) {
 					got  []int16
 					want string
 				}{{got: u.F70, want: tc.high}, {got: u.F78, want: tc.low}, {got: u.F80, want: tc.all}} {
-					if got := beattest.Digest(env.got); got != env.want {
+					if got := fixture.Digest(env.got); got != env.want {
 						t.Errorf("envelope digest %s, want %s", got, env.want)
 					}
 				}
@@ -117,7 +117,7 @@ func TestUnitBeatAdjust(t *testing.T) {
 			"2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "wired", id)
+				tr := fixture.Stage(t, "wired", id)
 				sr, total := int32(tr.Int("sr")), int32(tr.Int("n")-1)
 				u, err := Create(sr, total)
 				if err != nil {

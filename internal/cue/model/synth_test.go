@@ -19,8 +19,6 @@ func (b pb) bytes(num int, s []byte) pb {
 
 func (b pb) str(num int, s string) pb { return b.bytes(num, []byte(s)) }
 
-func (b pb) fixed32(num int, v uint32) pb { return binary.LittleEndian.AppendUint32(b.key(num, 5), v) }
-
 func packedInts(v []int64) []byte {
 	var out []byte
 	for _, x := range v {

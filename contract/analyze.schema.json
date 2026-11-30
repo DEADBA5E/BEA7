@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "beats": {
+      "description": "beat grid: [beat in bar 1..4, BPM*100, ms, µs] per beat (PQTZ, PQT2)",
+      "items": {
+        "items": {
+          "type": "integer"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "bpm": {
+      "description": "tempo in BPM, two decimals (rekordbox's DB BPM)",
+      "type": "number"
+    },
+    "cues": {
+      "description": "auto cues (rekordbox's CUE(Auto) hot cues, djmdCue rows)",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "InFrame": {
+            "description": "position in 1/150 s units, ms*0.15 truncated",
+            "type": "integer"
+          },
+          "InMpegAbs": {
+            "description": "byte offset of the MPEG frame 8 frames before the cue, from the first audio frame; VBR MP3 only (else 0)",
+            "type": "integer"
+          },
+          "InMpegFrame": {
+            "description": "InFrame/2, VBR MP3 only (else 0)",
+            "type": "integer"
+          },
+          "InMsec": {
+            "description": "position in ms",
+            "type": "integer"
+          },
+          "Kind": {
+            "description": "hot cue slot: 1, 2, 3, 5 = A-D (rekordbox skips 4)",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "InFrame",
+          "InMpegAbs",
+          "InMpegFrame",
+          "InMsec",
+          "Kind"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "key": {
+      "additionalProperties": false,
+      "description": "musical key",
+      "properties": {
+        "code": {
+          "description": "key code 0..23 (0..11 major from A, 12..23 minor)",
+          "type": "integer"
+        },
+        "name": {
+          "description": "key name as rekordbox shows it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name"
+      ],
+      "type": "object"
+    },
+    "path": {
+      "description": "the analyzed file",
+      "type": "string"
+    },
+    "phrase": {
+      "additionalProperties": false,
+      "description": "song structure (PSSI)",
+      "properties": {
+        "end_beat": {
+          "description": "last beat of the structure",
+          "type": "integer"
+        },
+        "entries": {
+          "description": "phrases in order",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "beat": {
+                "description": "first beat of the phrase (1-based)",
+                "type": "integer"
+              },
+              "kind": {
+                "description": "phrase kind, by mood (doc/spec/10-phrase.md)",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "beat",
+              "kind"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "mood": {
+          "description": "1 high, 2 mid, 3 low",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "end_beat",
+        "entries",
+        "mood"
+      ],
+      "type": "object"
+    },
+    "pqt2": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PQT2 tag",
+      "type": "string"
+    },
+    "pqtz": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PQTZ tag",
+      "type": "string"
+    },
+    "pssi": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PSSI tag",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bpm",
+    "beats",
+    "path"
+  ],
+  "title": "deadbea7 analyze output",
+  "type": "object"
+}

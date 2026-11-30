@@ -1,4 +1,4 @@
-package beattest
+package fixture
 
 import (
 	"archive/tar"
@@ -36,35 +36,53 @@ func (r Record) Bits() [6]uint32 {
 	return [6]uint32{uint32(r.Band), uint32(r.C), uint32(r.Flag), math.Float32bits(r.Iv), uint32(r.Pos), r.X4}
 }
 
+const EnvStages = "RB_STAGES"
+
 func Cache(name string) string {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "..", ".cache", name)
+	return filepath.Join(filepath.Dir(file), "..", "..", ".cache", name)
 }
 
 func Dir(t testing.TB, env, name string) string {
 	t.Helper()
-	dir := os.Getenv(env)
-	if dir == "" {
-		dir = Cache(name)
-	}
+	dir := dataDir(env, name)
 	if _, err := os.Stat(dir); err != nil {
-		t.Skipf("no recorded data at %s: set %s (doc/spec/03-focus.md §7)", dir, env)
+		t.Skipf("no recorded data at %s: set %s (doc/spec/00-overview.md, test data)", dir, env)
 	}
 	return dir
 }
 
+func dataDir(env, name string) string {
+	if dir := os.Getenv(env); dir != "" {
+		return dir
+	}
+	return Cache(name)
+}
+
 func Stage(t testing.TB, set, id string) Track {
 	t.Helper()
-	dir := filepath.Join(Dir(t, "RB_STAGES", "stages"), set, id)
+	Dir(t, EnvStages, "stages")
+	tr, ok, err := LookupStage(set, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Skipf("no stage dump for %s/%s", set, id)
+	}
+	return tr
+}
+
+func LookupStage(set, id string) (Track, bool, error) {
+	dir := filepath.Join(dataDir(EnvStages, "stages"), set, id)
 	b, err := os.ReadFile(filepath.Join(dir, "meta.json"))
 	if err != nil {
-		t.Skipf("no stage dump for %s/%s", set, id)
+		return Track{}, false, nil
 	}
 	var meta map[string]any
 	if err := json.Unmarshal(b, &meta); err != nil {
-		t.Fatal(err)
+		return Track{}, false, err
 	}
-	return Track{Dir: dir, ID: id, Meta: meta}
+	return Track{Dir: dir, ID: id, Meta: meta}, true, nil
 }
 
 func (tr Track) Bytes(t testing.TB, name string) []byte {
@@ -195,6 +213,11 @@ func Click(sr, bpmX100, seconds int) []int16 {
 			*r = int16(max(-32768, min(32767, int(*r)+v*7/8)))
 		}
 	}
+}
+
+func SHA256(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
 }
 
 func Digest(values ...any) string {

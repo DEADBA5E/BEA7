@@ -16,7 +16,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/internal/assets"
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/stages"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 var (
@@ -221,14 +221,14 @@ func TestWired(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				ref := refs[tc.name]
-				tr := stages.Load(t, "wired", tc.name)
-				if got := stages.SHA256(tr.Bytes(t, "acts.f32")); got != ref.Acts {
+				tr := fixture.Stage(t, "wired", tc.name)
+				if got := fixture.SHA256(tr.Bytes(t, "acts.f32")); got != ref.Acts {
 					t.Fatalf("acts.f32 digest %s, want %s", got, ref.Acts)
 				}
 				t0 := time.Now()
 				beats, _ := m.Track(tr.F32(t, "acts.f32"))
 				t.Logf("%d beats in %v", len(beats), time.Since(t0))
-				if got := stages.SHA256(encodeBeats(beats)); len(beats) != ref.Count || got != ref.Beats {
+				if got := fixture.SHA256(encodeBeats(beats)); len(beats) != ref.Count || got != ref.Beats {
 					t.Errorf("%d beats, digest %s; want %d, %s", len(beats), got, ref.Count, ref.Beats)
 				}
 			})

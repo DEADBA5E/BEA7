@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/DEADBA5E/DEADBEA7/internal/assets"
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 func sameBits(a, b float32) bool { return math.Float32bits(a) == math.Float32bits(b) }
@@ -36,7 +36,7 @@ func openApp(t *testing.T) *Models {
 
 func refDir(t *testing.T, parts ...string) string {
 	t.Helper()
-	dir := filepath.Join(append([]string{beattest.Dir(t, "RB_STAGES", "stages"), "cue", "models"}, parts...)...)
+	dir := filepath.Join(append([]string{fixture.Dir(t, fixture.EnvStages, "stages"), "cue", "models"}, parts...)...)
 	if _, err := os.Stat(dir); err != nil {
 		t.Skipf("no recorded ONNX Runtime outputs in %s (set RB_STAGES to the directory holding cue/models)", dir)
 	}

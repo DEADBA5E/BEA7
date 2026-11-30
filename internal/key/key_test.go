@@ -12,24 +12,12 @@ import (
 	"testing"
 
 	"github.com/DEADBA5E/DEADBEA7/internal/audio/pcm"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
-
-func stagesDir(t *testing.T) string {
-	t.Helper()
-	root := os.Getenv("RB_STAGES")
-	if root == "" {
-		_, file, _, _ := runtime.Caller(0)
-		root = filepath.Join(filepath.Dir(file), "..", "..", ".cache", "stages")
-	}
-	if _, err := os.Stat(root); err != nil {
-		t.Skipf("no DEADBEA7-v0 stage dumps at %s (set RB_STAGES)", root)
-	}
-	return root
-}
 
 func stageFile(t *testing.T, set, id, name string) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(stagesDir(t), set, id, name))
+	b, err := os.ReadFile(filepath.Join(fixture.Dir(t, fixture.EnvStages, "stages"), set, id, name))
 	if err != nil {
 		t.Skipf("no %s/%s stage dump: %v", set, id, err)
 	}
@@ -341,19 +329,6 @@ func checkStages(t *testing.T, m dumpMeta, r *Result, key int) {
 	}
 }
 
-func wiredDir(t *testing.T) string {
-	t.Helper()
-	dir := os.Getenv("RB_WIRED")
-	if dir == "" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, "Downloads", "The_WIRED_CD_Rip_Sample_Mash_Share-2769")
-	}
-	if _, err := os.Stat(dir); err != nil {
-		t.Skipf("Wired CD audio not found (set RB_WIRED): %v", err)
-	}
-	return dir
-}
-
 func TestWired(t *testing.T) {
 	if testing.Short() {
 		t.Skip("whole-track key analysis of the 16 Wired tracks")
@@ -400,7 +375,7 @@ func TestWired(t *testing.T) {
 		}
 	})
 	t.Run("file", func(t *testing.T) {
-		dir := wiredDir(t)
+		dir := fixture.Wired(t)
 		for id, tc := range map[string]struct {
 			file string
 			key  int

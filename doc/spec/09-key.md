@@ -214,7 +214,7 @@ Data: DEADBEA7-v0 stage dumps under `$RB_STAGES` (default `.cache/stages`): `wir
 (the app reader's int16 PCM), `key/wired/<id>/{meta.json, keypcm.f32, cut.f32}`,
 `key/judge/{cases.bin, out.bin}` (int32 key, second, nseg, flag, float32 bpm, then nseg × (key,
 second); out = the library's result), and the collection records `key/collection.json` (path,
-PQTZ grid, BPM, DB / reference / library keys). Wired audio: `$RB_WIRED`.
+PQTZ grid, BPM, DB / reference / library keys). Wired audio: `internal/fixture.Wired` (`00-overview.md`, test data).
 
 API: `key.File(path, beats, bpm100)`, or `pcm.DecodeFile` / `pcm.FromFloat` then
 `key.Analyze(pcm, beats, bpm100)`, or `key.Feed` + `key.GetKey` on raw int16 PCM. The beat grid is

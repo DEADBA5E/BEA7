@@ -6,11 +6,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
 	"github.com/DEADBA5E/DEADBEA7/internal/beat/uba"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
-func fromRecords(in []beattest.Record) []BeatInfo {
+func fromRecords(in []fixture.Record) []BeatInfo {
 	out := make([]BeatInfo, len(in))
 	for i, r := range in {
 		out[i] = BeatInfo{Band: r.Band, C: r.C, F4: math.Float32frombits(r.X4), Flag: r.Flag, Iv: r.Iv, Pos: r.Pos}
@@ -18,10 +18,10 @@ func fromRecords(in []beattest.Record) []BeatInfo {
 	return out
 }
 
-func toRecords(in []BeatInfo) []beattest.Record {
-	out := make([]beattest.Record, len(in))
+func toRecords(in []BeatInfo) []fixture.Record {
+	out := make([]fixture.Record, len(in))
 	for i, b := range in {
-		out[i] = beattest.Record{Band: b.Band, C: b.C, Flag: b.Flag, Iv: b.Iv, Pos: b.Pos, X4: math.Float32bits(b.F4)}
+		out[i] = fixture.Record{Band: b.Band, C: b.C, Flag: b.Flag, Iv: b.Iv, Pos: b.Pos, X4: math.Float32bits(b.F4)}
 	}
 	return out
 }
@@ -38,7 +38,7 @@ func diffBeats(got, want []BeatInfo) string {
 	return ""
 }
 
-func checkInputs(t *testing.T, tr beattest.Track, in *Inputs) {
+func checkInputs(t *testing.T, tr fixture.Track, in *Inputs) {
 	t.Helper()
 	if int(in.Total) != tr.Int("total") {
 		t.Errorf("total %d, want %d", in.Total, tr.Int("total"))
@@ -103,7 +103,7 @@ func TestAnalyzer(t *testing.T) {
 			{all: "1555f42a09f06e91", bpm: 0x43000000, bpmX100: 12800, cand: "4aaa395db0c71003", hendou: true, high: "1555f42a09f06e91", hist: "e63821b4043eb8f2", low: "1555f42a09f06e91", name: "128bpm-48000-dynamic", offset: 0, other: false, out: "bfbe4812e354233d", seconds: 5, sr: 48000, uem: "bfbe4812e354233d", uemEnv: "d5983b10b27b2c17", varied: true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				pcm := append(make([]int16, 2*int(tc.sr)*2), beattest.Click(int(tc.sr), tc.bpmX100, tc.seconds)...)
+				pcm := append(make([]int16, 2*int(tc.sr)*2), fixture.Click(int(tc.sr), tc.bpmX100, tc.seconds)...)
 				in, err := FrontEnd(pcm, tc.sr, Options{Varied: tc.varied})
 				if err != nil {
 					t.Fatal(err)
@@ -111,12 +111,12 @@ func TestAnalyzer(t *testing.T) {
 				for _, d := range []struct {
 					got, name, want string
 				}{
-					{got: beattest.Digest(toRecords(in.Beats)), name: "candidates", want: tc.cand},
-					{got: beattest.Digest(in.PdataLow), name: "low envelope", want: tc.low},
-					{got: beattest.Digest(in.UBA.F80), name: "all envelope", want: tc.all},
-					{got: beattest.Digest(in.UBA.F70), name: "high envelope", want: tc.high},
-					{got: beattest.Digest(in.UEMEnv), name: "envelope maker envelope", want: tc.uemEnv},
-					{got: beattest.Digest(in.Sensor.Hist), name: "tempo histogram", want: tc.hist},
+					{got: fixture.Digest(toRecords(in.Beats)), name: "candidates", want: tc.cand},
+					{got: fixture.Digest(in.PdataLow), name: "low envelope", want: tc.low},
+					{got: fixture.Digest(in.UBA.F80), name: "all envelope", want: tc.all},
+					{got: fixture.Digest(in.UBA.F70), name: "high envelope", want: tc.high},
+					{got: fixture.Digest(in.UEMEnv), name: "envelope maker envelope", want: tc.uemEnv},
+					{got: fixture.Digest(in.Sensor.Hist), name: "tempo histogram", want: tc.hist},
 				} {
 					if d.got != d.want {
 						t.Errorf("%s digest %s, want %s", d.name, d.got, d.want)
@@ -126,7 +126,7 @@ func TestAnalyzer(t *testing.T) {
 				if math.Float32bits(r.Bpm) != tc.bpm || r.Hendou != tc.hendou || r.Other != tc.other {
 					t.Errorf("bpm %#x hendou %v other %v, want %#x %v %v", math.Float32bits(r.Bpm), r.Hendou, r.Other, tc.bpm, tc.hendou, tc.other)
 				}
-				if got := beattest.Digest(toRecords(r.Beats)); got != tc.out {
+				if got := fixture.Digest(toRecords(r.Beats)); got != tc.out {
 					t.Errorf("beat digest %s, want %s", got, tc.out)
 				}
 				uem, err := FromEnvelope(in.UEMEnv, in.SR, in.Total)
@@ -137,7 +137,7 @@ func TestAnalyzer(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got := beattest.Digest(toRecords(beats)); got != tc.uem {
+				if got := fixture.Digest(toRecords(beats)); got != tc.uem {
 					t.Errorf("envelope maker digest %s, want %s", got, tc.uem)
 				}
 				if off, _ := uba.GetOffsetCalc(positions(beats), r.Bpm, in.SR, in.UBA); off != tc.offset {
@@ -155,7 +155,7 @@ func TestAnalyzer(t *testing.T) {
 			"2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "wired", id)
+				tr := fixture.Stage(t, "wired", id)
 				in, err := FrontEnd(tr.I16(t, "pcm.s16"), int32(tr.Int("sr")), Options{})
 				if err != nil {
 					t.Fatal(err)
@@ -176,7 +176,7 @@ func TestAnalyzer(t *testing.T) {
 			"intro_44k", "intro_48k", "silence_48k", "tiny_44k",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "synth", id)
+				tr := fixture.Stage(t, "synth", id)
 				sr := int32(tr.Int("sr"))
 				in, err := FrontEnd(tr.I16(t, "pcm.s16"), sr, Options{Varied: tr.Bool("varied")})
 				if err != nil {
@@ -245,7 +245,7 @@ func TestAnalyzer(t *testing.T) {
 			"intro_44k", "intro_48k", "silence_48k", "tiny_44k",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "synth", id)
+				tr := fixture.Stage(t, "synth", id)
 				pcm := tr.I16(t, "pcm.s16")
 				sr, total := int32(tr.Int("sr")), int32(tr.Int("total"))
 				u, err := NewUnitEnvelopeMaker(sr, total)
@@ -274,7 +274,7 @@ func TestEnvelopeMaker(t *testing.T) {
 			"2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "wired", id)
+				tr := fixture.Stage(t, "wired", id)
 				sr, total := int32(tr.Int("sr")), int32(tr.Int("total"))
 				u, err := FromEnvelope(tr.I16(t, "ba2_uem_env.i16"), sr, total)
 				if err != nil {

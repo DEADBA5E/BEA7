@@ -291,7 +291,7 @@ from the end like the v0 reference did.
 The tests of `internal/beat/uba`, `ba2` and `focus` have two tiers.
 
 * **Short** (`god test -short`, committed data only): a deterministic integer click-track
-  synthesizer (`internal/beat/beattest.Click`) feeds each stage, and the results are compared with
+  synthesizer (`internal/fixture.Click`) feeds each stage, and the results are compared with
   SHA-256 digests recorded from v0's code on the same input (front end candidates, envelopes and
   tempo histogram, BeatInfoAnalyzer, UnitEnvelopeMaker, GetOffsetCalc, analyzeFocus with
   UnitBeatAdjust::analyze and the tail, filter coefficients). Small subsets of the recorded cases

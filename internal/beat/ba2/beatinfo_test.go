@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/beattest"
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 type caseMeta struct {
@@ -69,7 +69,7 @@ func readFile(t *testing.T, fsys fs.FS, name string) []byte {
 }
 
 func readBeats(t *testing.T, fsys fs.FS, name string) []BeatInfo {
-	return fromRecords(beattest.Records(readFile(t, fsys, name)))
+	return fromRecords(fixture.Records(readFile(t, fsys, name)))
 }
 
 func loadCase(t *testing.T, fsys fs.FS, name string) *caseMeta {
@@ -93,9 +93,9 @@ func caseEnvelope(t *testing.T, fsys fs.FS, name string, m *caseMeta) []int16 {
 		}
 		return e
 	case "file":
-		return beattest.I16(readFile(t, fsys, path.Join(name, "env.i16")))
+		return fixture.I16(readFile(t, fsys, path.Join(name, "env.i16")))
 	case "stage":
-		tr := beattest.Stage(t, "wired", m.Env.ID)
+		tr := fixture.Stage(t, "wired", m.Env.ID)
 		e := tr.I16(t, "ba2_pdata_low.i16")
 		for i := range e {
 			e[i] >>= m.Env.Shift
@@ -210,7 +210,7 @@ func checkCase(t *testing.T, fsys fs.FS, name string) {
 	}
 }
 
-func bundle(t *testing.T) fs.FS { return beattest.Bundle(t, "testdata/beatinfo.tar.gz") }
+func bundle(t *testing.T) fs.FS { return fixture.Bundle(t, "testdata/beatinfo.tar.gz") }
 
 func TestBeatInfo(t *testing.T) {
 	t.Run("bundled", func(t *testing.T) {
@@ -225,7 +225,7 @@ func TestBeatInfo(t *testing.T) {
 		if testing.Short() {
 			t.Skip("synthetic onset trains from the recorded cases")
 		}
-		fsys := os.DirFS(beattest.Dir(t, "RB_BIA_CASES", "ba2bia"))
+		fsys := os.DirFS(fixture.Dir(t, "RB_BIA_CASES", "ba2bia"))
 		for _, tc := range []struct {
 			bpm  float64
 			name string
@@ -251,7 +251,7 @@ func TestBeatInfo(t *testing.T) {
 		}
 		for _, env := range []string{"RB_BIA_CASES"} {
 			t.Run(env, func(t *testing.T) {
-				fsys := os.DirFS(beattest.Dir(t, env, "ba2bia"))
+				fsys := os.DirFS(fixture.Dir(t, env, "ba2bia"))
 				entries, err := fs.ReadDir(fsys, ".")
 				if err != nil {
 					t.Fatal(err)
@@ -279,7 +279,7 @@ func TestBeatInfo(t *testing.T) {
 			"2905472", "3151758", "64852368", "69443345", "72790926", "75837571", "76160460", "79570927",
 		} {
 			t.Run(id, func(t *testing.T) {
-				tr := beattest.Stage(t, "wired", id)
+				tr := fixture.Stage(t, "wired", id)
 				r := AnalyzeBeatInfo(fromRecords(tr.Records(t, "ba2_cand.bin")), int32(tr.Int("sr")), int32(tr.Int("total")), tr.I16(t, "ba2_pdata_low.i16"), 32)
 				if !r.Written {
 					t.Fatal("beats not written")
@@ -397,7 +397,7 @@ func TestBeatInfoUnits(t *testing.T) {
 		}
 		file := os.Getenv("RB_BIA_UNITS")
 		if file == "" {
-			file = beattest.Cache("ba2bia_units.json")
+			file = fixture.Cache("ba2bia_units.json")
 		}
 		u := loadUnits(t, file)
 		for _, kind := range []string{"decide", "findNear", "gapCorrect2"} {

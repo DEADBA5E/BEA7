@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 )
 
 type recordedCase struct{ id, pssi string }
@@ -96,15 +98,7 @@ type recording struct {
 }
 
 func recordingDir(t *testing.T, set, id string) string {
-	root := filepath.Join(os.Getenv("RB_STAGES"), "phrase")
-	if os.Getenv("RB_STAGES") == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			t.Skip(err)
-		}
-		root = filepath.Join(home, ".t3/projects/deadbea7/.cache/stages/phrase")
-	}
-	dir := filepath.Join(root, set, id)
+	dir := filepath.Join(fixture.Dir(t, fixture.EnvStages, "stages"), "phrase", set, id)
 	if _, err := os.Stat(filepath.Join(dir, "meta.json")); err != nil {
 		t.Skipf("no recorded phrase stages in %s (set RB_STAGES to the directory holding phrase/)", dir)
 	}
