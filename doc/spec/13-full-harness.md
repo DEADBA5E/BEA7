@@ -251,6 +251,7 @@ checks that `ba2h` loads the dylib):
 | `ssah` | ssah.c, probe.c, trace.c | `SongStructureAnalyze` on raw PCM, with state snapshots (10-phrase) |
 | `cueh` | cueh.c | `CuePointPredictor` + `ScoreCalculator` on given inputs (doc/spec/11-autocue.md) |
 | `rdh` | rdh.c | the app's `PcmReaderTemplate` decode and SRC coefficient dumps (13-aac) |
+| `wch` | wch.c | `analyzer::WaveCreator` alone on the legacy reader: reader facts, filter coefficients and every intermediate buffer (16-waveform-color) |
 
 `probe.c` is an in-process breakpoint tool for when lldb isn't available: `brk #1` is patched into a
 copy of the dylib (re-signed), and a SIGTRAP handler logs GPRs/SIMD regs/stack and selected

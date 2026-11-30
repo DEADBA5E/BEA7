@@ -1617,3 +1617,77 @@ github.com/DEADBA5E/DEADBEA7/rekordbox/internal/research
   TestBuild [slow]
     load
       ba2h
+github.com/DEADBA5E/DEADBEA7/waveform
+  TestColorStages
+    wch
+      110633200
+      206113548
+      76160460
+      synthetic-48000
+  TestLibm
+    cos
+      0
+      0.5
+      0.785
+      1
+      2
+      3
+      pi
+    cos-digest
+      waveform-inputs
+    sincos
+      9000-22050
+      9000-44100
+      9000-48000
+github.com/DEADBA5E/DEADBEA7/waveform_test
+  TestColorLibrary [slow]
+    fullh
+      100177435
+      100383146
+      108265769
+      110633200
+      115816730
+      121689715
+      128881969
+      131314975
+      13556521
+      148849946
+      163905681
+      172479954
+      180979083
+      190272684
+      195954557
+      206113548
+      220004449
+      245087802
+      26563228
+      28723472
+      48709768
+      71471744
+      86193295
+      94653800
+  TestColorSynthetic
+    digest
+      44100
+      48000
+    fullh [slow]
+      44100
+      48000
+  TestColorWired [slow]
+    fullh
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
