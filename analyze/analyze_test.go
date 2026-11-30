@@ -16,6 +16,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/assets"
+	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/backendtest"
 	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
@@ -287,6 +288,28 @@ func TestOptions(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+func TestStages(t *testing.T) {
+	t.Run("unknown-backend", func(t *testing.T) {
+		_, err := analyze.File(context.Background(), "track.mp3", analyze.Options{Stages: map[backend.Stage]analyze.Backend{backend.Key: "tensorflow"}})
+		if !errors.Is(err, analyze.ErrBackend) {
+			t.Errorf("error %v, want ErrBackend", err)
+		}
+	})
+	t.Run("mixed", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("analyzes a whole track stage by stage")
+		}
+		needAssets(t)
+		g, _ := golden.WiredTrack("230060979")
+		r, err := analyze.File(context.Background(), fixture.WiredPath(t, g), analyze.Options{Stages: map[backend.Stage]analyze.Backend{
+			backend.Key: "go", backend.Phrase: "go", backend.Waveform: "go"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkGolden(t, r, g)
 	})
 }
 

@@ -1,0 +1,231 @@
+package backend_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/backend"
+	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/loudness"
+)
+
+type fake struct {
+	calls   []backend.Stage
+	failing backend.Stage
+	id      int
+	log     []string
+	mu      sync.Mutex
+	version string
+}
+
+func newFake(id int, version string, calls ...backend.Stage) *fake {
+	if calls == nil {
+		calls = append([]backend.Stage{backend.Decode}, backend.AllStages...)
+	}
+	return &fake{calls: calls, id: id, version: version}
+}
+
+func (f *fake) record(s string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.log = append(f.log, s)
+}
+
+func (f *fake) called(s string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, c := range f.log {
+		if c == s {
+			n++
+		}
+	}
+	return n
+}
+
+func (f *fake) check(s backend.Stage, a *backend.Audio) error {
+	f.record(s.String())
+	if a != nil {
+		if _, err := os.Stat(a.PCM); err != nil {
+			return err
+		}
+	}
+	if s == f.failing {
+		return errors.New("stage failed")
+	}
+	return nil
+}
+
+func (f *fake) Info(context.Context) (*backend.Info, error) {
+	return &backend.Info{Calls: f.calls, Name: "fake", Stages: backend.AllStages, Version: f.version}, nil
+}
+
+func (f *fake) Analyze(context.Context, *backend.Request) (*backend.Result, error) {
+	return nil, errors.New("whole-track call")
+}
+
+func (*fake) Close() error { return nil }
+
+func (f *fake) Decode(_ context.Context, path, dir string) (*backend.Audio, error) {
+	if err := f.check(backend.Decode, nil); err != nil {
+		return nil, err
+	}
+	pcm := filepath.Join(dir, "a.pcm")
+	if err := os.WriteFile(pcm, []byte(path), 0o644); err != nil {
+		return nil, err
+	}
+	return &backend.Audio{PCM: pcm, Source: path}, nil
+}
+
+func (f *fake) Beats(_ context.Context, a *backend.Audio, bpmRange int) (*backend.Grid, error) {
+	if err := f.check(backend.Beats, a); err != nil {
+		return nil, err
+	}
+	return &backend.Grid{BPM: int32(12000 + bpmRange), Beats: []grid.DetailedBeatInfo{{BPM: 12000, Ms: uint32(f.id), Num: 1}}}, nil
+}
+
+func (f *fake) Key(_ context.Context, a *backend.Audio, g *backend.Grid) (*int, error) {
+	if err := f.check(backend.Key, a); err != nil {
+		return nil, err
+	}
+	k := f.id*100 + int(g.Beats[0].Ms)
+	return &k, nil
+}
+
+func (f *fake) Phrase(_ context.Context, a *backend.Audio, g *backend.Grid, priorKey int) ([]byte, error) {
+	if err := f.check(backend.Phrase, a); err != nil {
+		return nil, err
+	}
+	return []byte{byte(f.id), byte(g.Beats[0].Ms), byte(priorKey)}, nil
+}
+
+func (f *fake) Cues(_ context.Context, a *backend.Audio, g *backend.Grid, pssi []byte) ([]backend.Cue, error) {
+	if err := f.check(backend.Cues, a); err != nil {
+		return nil, err
+	}
+	return []backend.Cue{{InMsec: f.id, Kind: int(pssi[0])}}, nil
+}
+
+func (f *fake) Waveform(_ context.Context, a *backend.Audio) (map[string][]byte, error) {
+	if err := f.check(backend.Waveform, a); err != nil {
+		return nil, err
+	}
+	return map[string][]byte{"PWAV": {byte(f.id)}}, nil
+}
+
+func (f *fake) Loudness(_ context.Context, a *backend.Audio) (*loudness.Result, error) {
+	if err := f.check(backend.Loudness, a); err != nil {
+		return nil, err
+	}
+	return &loudness.Result{LUFS: float64(-f.id)}, nil
+}
+
+func (f *fake) Release(_ context.Context, a *backend.Audio) error {
+	f.record("release")
+	return nil
+}
+
+func track(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "track.mp3")
+	if err := os.WriteFile(path, []byte("audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func all(path string) *backend.Request {
+	return &backend.Request{BPMRange: 2, Path: path, PriorKey: 5, Stages: backend.AllStages}
+}
+
+func TestCompose(t *testing.T) {
+	ctx := context.Background()
+	t.Run("mixed", func(t *testing.T) {
+		a, b := newFake(1, "1"), newFake(2, "1")
+		r, err := backend.Compose(a, map[backend.Stage]backend.Backend{backend.Beats: b, backend.Cues: b, backend.Loudness: b}, nil).
+			Analyze(ctx, all(track(t)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.BPM != 12002 || r.Beats[0].Ms != 2 || *r.Key != 102 || string(r.PSSI) != "\x01\x02\x05" || r.Cues[0] != (backend.Cue{InMsec: 2, Kind: 1}) ||
+			r.Waveform["PWAV"][0] != 1 || r.Loudness.LUFS != -2 {
+			t.Errorf("result %+v: want b's grid, cues and loudness on a's decode, a's key, phrase and waveform", r)
+		}
+		for _, f := range []*fake{a, b} {
+			if f.called("release") != 1 {
+				t.Errorf("fake %d released %d times, want 1", f.id, f.called("release"))
+			}
+		}
+		if a.called("decode") != 1 || b.called("decode") != 0 {
+			t.Errorf("decoded %d times by the default, %d by the other; want once by the default", a.called("decode"), b.called("decode"))
+		}
+	})
+	t.Run("stages", func(t *testing.T) {
+		a := newFake(1, "1")
+		r, err := backend.Compose(a, nil, nil).Analyze(ctx, &backend.Request{Path: track(t), Stages: []backend.Stage{backend.Cues}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.PSSI != nil || r.Key != nil || r.Waveform != nil || r.Loudness != nil || len(r.Cues) != 1 || a.called("phrase") != 1 {
+			t.Errorf("result %+v, %d phrase calls; want only cues, placed on phrases that are not returned", r, a.called("phrase"))
+		}
+	})
+	t.Run("unimplemented", func(t *testing.T) {
+		a, b := newFake(1, "1"), newFake(2, "1", backend.Beats)
+		_, err := backend.Compose(a, map[backend.Stage]backend.Backend{backend.Key: b}, nil).Analyze(ctx, all(track(t)))
+		if !errors.Is(err, backend.ErrUnimplemented) || a.called("decode") != 0 {
+			t.Errorf("error %v after %d decodes; want ErrUnimplemented before decoding", err, a.called("decode"))
+		}
+	})
+	t.Run("error", func(t *testing.T) {
+		a := newFake(1, "1")
+		a.failing = backend.Key
+		_, err := backend.Compose(a, nil, nil).Analyze(ctx, all(track(t)))
+		if err == nil || !strings.Contains(err.Error(), "key: stage failed") || a.called("release") != 1 {
+			t.Errorf("error %v, %d releases; want the key stage's error and the audio released", err, a.called("release"))
+		}
+	})
+	t.Run("cache", func(t *testing.T) {
+		c := &backend.Cache{Dir: t.TempDir()}
+		first, err := backend.Compose(newFake(1, "1"), nil, c).Analyze(ctx, all(track(t)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			audio   string
+			decodes int
+			name    string
+			version string
+		}{
+			{"audio", 0, "hit", "1"},
+			{"audio", 1, "version", "2"},
+			{"audio", 1, "dirty", "1.0.0+dirty"},
+			{"other audio", 1, "audio", "1"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "copy.mp3")
+				if err := os.WriteFile(path, []byte(tc.audio), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				f := newFake(1, tc.version)
+				r, err := backend.Compose(f, nil, c).Analyze(ctx, all(path))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if f.called("decode") != tc.decodes {
+					t.Errorf("%d decodes, want %d", f.called("decode"), tc.decodes)
+				}
+				if r.BPM != first.BPM || *r.Key != *first.Key || !slices.Equal(r.PSSI, first.PSSI) || r.Loudness.LUFS != first.Loudness.LUFS {
+					t.Errorf("result %+v, first %+v", r, first)
+				}
+			})
+		}
+	})
+}

@@ -15,8 +15,8 @@ import (
 )
 
 // ! Run checks that a backend implements the protocol and reproduces rekordbox's analysis of the
-// ! Wired CD exactly (doc/spec/18-backends.md, conformance). The Wired tracks need the audio and
-// ! skip without it, and in -short runs.
+// ! Wired CD exactly (doc/spec/18-backends.md, conformance), whole-track and, when it has them,
+// ! through its per-stage calls.
 func Run(t *testing.T, b backend.Backend) {
 	t.Run("info", func(t *testing.T) {
 		i, err := b.Info(context.Background())
@@ -41,23 +41,38 @@ func Run(t *testing.T, b backend.Backend) {
 			t.Error("analyzed a file that does not exist")
 		}
 	})
-	t.Run("wired", func(t *testing.T) {
-		if testing.Short() {
-			t.Skip("analyzes the 16 Wired CD tracks")
+	t.Run("wired", func(t *testing.T) { Wired(t, b) })
+	t.Run("stages", func(t *testing.T) {
+		i, err := b.Info(context.Background())
+		if err != nil {
+			t.Fatal(err)
 		}
-		dir := fixture.Wired(t)
-		for _, g := range golden.Wired() {
-			t.Run(g.ID, func(t *testing.T) {
-				t.Parallel()
-				r, err := b.Analyze(context.Background(), &backend.Request{BPMRange: 1, Path: filepath.Join(dir, g.File),
-					Stages: backend.AllStages})
-				if err != nil {
-					t.Fatal(err)
-				}
-				Check(t, r, g)
-			})
+		for _, s := range append([]backend.Stage{backend.Decode}, i.Stages...) {
+			if !slices.Contains(i.Calls, s) {
+				t.Skipf("no per-stage call for %s", s)
+			}
 		}
+		Wired(t, backend.Compose(b, nil, nil))
 	})
+}
+
+// ! Wired analyzes the 16 Wired CD tracks with every stage and checks them against the goldens; it
+// ! skips without the audio and in -short runs.
+func Wired(t *testing.T, b backend.Backend) {
+	if testing.Short() {
+		t.Skip("analyzes the 16 Wired CD tracks")
+	}
+	dir := fixture.Wired(t)
+	for _, g := range golden.Wired() {
+		t.Run(g.ID, func(t *testing.T) {
+			t.Parallel()
+			r, err := b.Analyze(context.Background(), &backend.Request{BPMRange: 1, Path: filepath.Join(dir, g.File), Stages: backend.AllStages})
+			if err != nil {
+				t.Fatal(err)
+			}
+			Check(t, r, g)
+		})
+	}
 }
 
 func Check(t *testing.T, r *backend.Result, g golden.Track) {

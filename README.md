@@ -54,6 +54,8 @@ The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 - `-waveform`: also analyze the waveforms and add their ANLZ tags, base64-encoded: `pwav` (mono preview, 400 columns), `pwv2` (tiny mono preview, 100 columns), `pwv3` (mono detail, 150 columns per second), `pwv4` and `pwv5` (colour preview and detail), `pwv6` and `pwv7` (3-band preview and detail) and `pwvc` (3-band normalization). These are the tags rekordbox writes to the track's `.DAT`, `.EXT` and `.2EX` files.
 - `-no-key`, `-no-phrase`, `-no-cue`, `-no-loudness`: skip those stages.
 - `-prior-key K`: the key code a re-analyzed track already had, which rekordbox writes into `PSSI`.
+- `-stage STAGE=BACKEND`: run one stage (`decode`, `beats`, `key`, `phrase`, `cues`, `waveform`, `loudness`) on another backend, on the same decoded audio. Repeatable.
+- `-cache`: keep each stage's result in your cache directory and reuse it for the same audio, backend version and inputs.
 
 ## Other commands
 

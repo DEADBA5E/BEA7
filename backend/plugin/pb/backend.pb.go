@@ -41,6 +41,8 @@ const (
 	Stage_STAGE_CUES        Stage = 4
 	Stage_STAGE_WAVEFORM    Stage = 5
 	Stage_STAGE_LOUDNESS    Stage = 6
+	// Only in InfoResponse.calls: the backend implements Decode.
+	Stage_STAGE_DECODE Stage = 7
 )
 
 // Enum value maps for Stage.
@@ -53,6 +55,7 @@ var (
 		4: "STAGE_CUES",
 		5: "STAGE_WAVEFORM",
 		6: "STAGE_LOUDNESS",
+		7: "STAGE_DECODE",
 	}
 	Stage_value = map[string]int32{
 		"STAGE_UNSPECIFIED": 0,
@@ -62,6 +65,7 @@ var (
 		"STAGE_CUES":        4,
 		"STAGE_WAVEFORM":    5,
 		"STAGE_LOUDNESS":    6,
+		"STAGE_DECODE":      7,
 	}
 )
 
@@ -135,7 +139,9 @@ type InfoResponse struct {
 	// The backend's own version, for example the rekordbox build it runs.
 	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	// The stages it can analyze. STAGE_BEATS is required.
-	Stages        []Stage `protobuf:"varint,3,rep,packed,name=stages,proto3,enum=deadbea7.backend.v1.Stage" json:"stages,omitempty"`
+	Stages []Stage `protobuf:"varint,3,rep,packed,name=stages,proto3,enum=deadbea7.backend.v1.Stage" json:"stages,omitempty"`
+	// The per-stage calls it implements.
+	Calls         []Stage `protobuf:"varint,4,rep,packed,name=calls,proto3,enum=deadbea7.backend.v1.Stage" json:"calls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -187,6 +193,13 @@ func (x *InfoResponse) GetVersion() string {
 func (x *InfoResponse) GetStages() []Stage {
 	if x != nil {
 		return x.Stages
+	}
+	return nil
+}
+
+func (x *InfoResponse) GetCalls() []Stage {
+	if x != nil {
+		return x.Calls
 	}
 	return nil
 }
@@ -586,16 +599,706 @@ func (x *Loudness) GetSamplePeak() float64 {
 	return 0
 }
 
+type DecodeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absolute path of the audio file.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Directory to write the PCM file in; the host removes it after the analysis.
+	Dir           string `protobuf:"bytes,2,opt,name=dir,proto3" json:"dir,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecodeRequest) Reset() {
+	*x = DecodeRequest{}
+	mi := &file_backend_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecodeRequest) ProtoMessage() {}
+
+func (x *DecodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecodeRequest.ProtoReflect.Descriptor instead.
+func (*DecodeRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DecodeRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *DecodeRequest) GetDir() string {
+	if x != nil {
+		return x.Dir
+	}
+	return ""
+}
+
+// A decoded track.
+type Audio struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absolute path of the PCM file, in the DEADBEA7 PCM format (doc/spec/18-backends.md): the exact
+	// float32 samples every stage of every backend analyzes.
+	Pcm string `protobuf:"bytes,1,opt,name=pcm,proto3" json:"pcm,omitempty"`
+	// Absolute path of the audio file it was decoded from.
+	Source        string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Audio) Reset() {
+	*x = Audio{}
+	mi := &file_backend_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Audio) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Audio) ProtoMessage() {}
+
+func (x *Audio) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Audio.ProtoReflect.Descriptor instead.
+func (*Audio) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Audio) GetPcm() string {
+	if x != nil {
+		return x.Pcm
+	}
+	return ""
+}
+
+func (x *Audio) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+type AudioRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Audio         *Audio                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AudioRequest) Reset() {
+	*x = AudioRequest{}
+	mi := &file_backend_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AudioRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AudioRequest) ProtoMessage() {}
+
+func (x *AudioRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AudioRequest.ProtoReflect.Descriptor instead.
+func (*AudioRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AudioRequest) GetAudio() *Audio {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+type BeatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Audio         *Audio                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	BpmRange      int32                  `protobuf:"varint,2,opt,name=bpm_range,json=bpmRange,proto3" json:"bpm_range,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeatsRequest) Reset() {
+	*x = BeatsRequest{}
+	mi := &file_backend_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeatsRequest) ProtoMessage() {}
+
+func (x *BeatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeatsRequest.ProtoReflect.Descriptor instead.
+func (*BeatsRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *BeatsRequest) GetAudio() *Audio {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+func (x *BeatsRequest) GetBpmRange() int32 {
+	if x != nil {
+		return x.BpmRange
+	}
+	return 0
+}
+
+type Grid struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// BPM*100.
+	Bpm           int32   `protobuf:"varint,1,opt,name=bpm,proto3" json:"bpm,omitempty"`
+	Beats         []*Beat `protobuf:"bytes,2,rep,name=beats,proto3" json:"beats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Grid) Reset() {
+	*x = Grid{}
+	mi := &file_backend_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Grid) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Grid) ProtoMessage() {}
+
+func (x *Grid) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Grid.ProtoReflect.Descriptor instead.
+func (*Grid) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Grid) GetBpm() int32 {
+	if x != nil {
+		return x.Bpm
+	}
+	return 0
+}
+
+func (x *Grid) GetBeats() []*Beat {
+	if x != nil {
+		return x.Beats
+	}
+	return nil
+}
+
+type KeyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Audio         *Audio                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	Grid          *Grid                  `protobuf:"bytes,2,opt,name=grid,proto3" json:"grid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeyRequest) Reset() {
+	*x = KeyRequest{}
+	mi := &file_backend_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeyRequest) ProtoMessage() {}
+
+func (x *KeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeyRequest.ProtoReflect.Descriptor instead.
+func (*KeyRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *KeyRequest) GetAudio() *Audio {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+func (x *KeyRequest) GetGrid() *Grid {
+	if x != nil {
+		return x.Grid
+	}
+	return nil
+}
+
+type KeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           *int32                 `protobuf:"varint,1,opt,name=key,proto3,oneof" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeyResponse) Reset() {
+	*x = KeyResponse{}
+	mi := &file_backend_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeyResponse) ProtoMessage() {}
+
+func (x *KeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeyResponse.ProtoReflect.Descriptor instead.
+func (*KeyResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *KeyResponse) GetKey() int32 {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return 0
+}
+
+type PhraseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Audio         *Audio                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	Grid          *Grid                  `protobuf:"bytes,2,opt,name=grid,proto3" json:"grid,omitempty"`
+	PriorKey      int32                  `protobuf:"varint,3,opt,name=prior_key,json=priorKey,proto3" json:"prior_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PhraseRequest) Reset() {
+	*x = PhraseRequest{}
+	mi := &file_backend_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PhraseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PhraseRequest) ProtoMessage() {}
+
+func (x *PhraseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PhraseRequest.ProtoReflect.Descriptor instead.
+func (*PhraseRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PhraseRequest) GetAudio() *Audio {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+func (x *PhraseRequest) GetGrid() *Grid {
+	if x != nil {
+		return x.Grid
+	}
+	return nil
+}
+
+func (x *PhraseRequest) GetPriorKey() int32 {
+	if x != nil {
+		return x.PriorKey
+	}
+	return 0
+}
+
+type PhraseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ANLZ PSSI tag; empty when the track has no phrases.
+	Pssi          []byte `protobuf:"bytes,1,opt,name=pssi,proto3" json:"pssi,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PhraseResponse) Reset() {
+	*x = PhraseResponse{}
+	mi := &file_backend_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PhraseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PhraseResponse) ProtoMessage() {}
+
+func (x *PhraseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PhraseResponse.ProtoReflect.Descriptor instead.
+func (*PhraseResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PhraseResponse) GetPssi() []byte {
+	if x != nil {
+		return x.Pssi
+	}
+	return nil
+}
+
+type CuesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Audio *Audio                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	Grid  *Grid                  `protobuf:"bytes,2,opt,name=grid,proto3" json:"grid,omitempty"`
+	// The phrases the cues are placed on (mood and each phrase's beat and kind).
+	Pssi          []byte `protobuf:"bytes,3,opt,name=pssi,proto3" json:"pssi,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CuesRequest) Reset() {
+	*x = CuesRequest{}
+	mi := &file_backend_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CuesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CuesRequest) ProtoMessage() {}
+
+func (x *CuesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CuesRequest.ProtoReflect.Descriptor instead.
+func (*CuesRequest) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CuesRequest) GetAudio() *Audio {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+func (x *CuesRequest) GetGrid() *Grid {
+	if x != nil {
+		return x.Grid
+	}
+	return nil
+}
+
+func (x *CuesRequest) GetPssi() []byte {
+	if x != nil {
+		return x.Pssi
+	}
+	return nil
+}
+
+type CuesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cues          []*Cue                 `protobuf:"bytes,1,rep,name=cues,proto3" json:"cues,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CuesResponse) Reset() {
+	*x = CuesResponse{}
+	mi := &file_backend_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CuesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CuesResponse) ProtoMessage() {}
+
+func (x *CuesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CuesResponse.ProtoReflect.Descriptor instead.
+func (*CuesResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CuesResponse) GetCues() []*Cue {
+	if x != nil {
+		return x.Cues
+	}
+	return nil
+}
+
+type LoudnessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Loudness      *Loudness              `protobuf:"bytes,1,opt,name=loudness,proto3" json:"loudness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LoudnessResponse) Reset() {
+	*x = LoudnessResponse{}
+	mi := &file_backend_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoudnessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoudnessResponse) ProtoMessage() {}
+
+func (x *LoudnessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoudnessResponse.ProtoReflect.Descriptor instead.
+func (*LoudnessResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *LoudnessResponse) GetLoudness() *Loudness {
+	if x != nil {
+		return x.Loudness
+	}
+	return nil
+}
+
+type WaveformResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Waveform      map[string][]byte      `protobuf:"bytes,1,rep,name=waveform,proto3" json:"waveform,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaveformResponse) Reset() {
+	*x = WaveformResponse{}
+	mi := &file_backend_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaveformResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaveformResponse) ProtoMessage() {}
+
+func (x *WaveformResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaveformResponse.ProtoReflect.Descriptor instead.
+func (*WaveformResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *WaveformResponse) GetWaveform() map[string][]byte {
+	if x != nil {
+		return x.Waveform
+	}
+	return nil
+}
+
+type ReleaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseResponse) Reset() {
+	*x = ReleaseResponse{}
+	mi := &file_backend_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseResponse) ProtoMessage() {}
+
+func (x *ReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_backend_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_backend_proto_rawDescGZIP(), []int{20}
+}
+
 var File_backend_proto protoreflect.FileDescriptor
 
 const file_backend_proto_rawDesc = "" +
 	"\n" +
 	"\rbackend.proto\x12\x13deadbea7.backend.v1\"\r\n" +
-	"\vInfoRequest\"p\n" +
+	"\vInfoRequest\"\xa2\x01\n" +
 	"\fInfoResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x122\n" +
-	"\x06stages\x18\x03 \x03(\x0e2\x1a.deadbea7.backend.v1.StageR\x06stages\"\x92\x01\n" +
+	"\x06stages\x18\x03 \x03(\x0e2\x1a.deadbea7.backend.v1.StageR\x06stages\x120\n" +
+	"\x05calls\x18\x04 \x03(\x0e2\x1a.deadbea7.backend.v1.StageR\x05calls\"\x92\x01\n" +
 	"\x0eAnalyzeRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x122\n" +
 	"\x06stages\x18\x02 \x03(\x0e2\x1a.deadbea7.backend.v1.StageR\x06stages\x12\x1b\n" +
@@ -631,7 +1334,48 @@ const file_backend_proto_rawDesc = "" +
 	"\x04lufs\x18\x03 \x01(\x01R\x04lufs\x12\x12\n" +
 	"\x04peak\x18\x04 \x01(\x02R\x04peak\x12\x1f\n" +
 	"\vsample_peak\x18\x05 \x01(\x01R\n" +
-	"samplePeak*\x88\x01\n" +
+	"samplePeak\"5\n" +
+	"\rDecodeRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
+	"\x03dir\x18\x02 \x01(\tR\x03dir\"1\n" +
+	"\x05Audio\x12\x10\n" +
+	"\x03pcm\x18\x01 \x01(\tR\x03pcm\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\"@\n" +
+	"\fAudioRequest\x120\n" +
+	"\x05audio\x18\x01 \x01(\v2\x1a.deadbea7.backend.v1.AudioR\x05audio\"]\n" +
+	"\fBeatsRequest\x120\n" +
+	"\x05audio\x18\x01 \x01(\v2\x1a.deadbea7.backend.v1.AudioR\x05audio\x12\x1b\n" +
+	"\tbpm_range\x18\x02 \x01(\x05R\bbpmRange\"I\n" +
+	"\x04Grid\x12\x10\n" +
+	"\x03bpm\x18\x01 \x01(\x05R\x03bpm\x12/\n" +
+	"\x05beats\x18\x02 \x03(\v2\x19.deadbea7.backend.v1.BeatR\x05beats\"m\n" +
+	"\n" +
+	"KeyRequest\x120\n" +
+	"\x05audio\x18\x01 \x01(\v2\x1a.deadbea7.backend.v1.AudioR\x05audio\x12-\n" +
+	"\x04grid\x18\x02 \x01(\v2\x19.deadbea7.backend.v1.GridR\x04grid\",\n" +
+	"\vKeyResponse\x12\x15\n" +
+	"\x03key\x18\x01 \x01(\x05H\x00R\x03key\x88\x01\x01B\x06\n" +
+	"\x04_key\"\x8d\x01\n" +
+	"\rPhraseRequest\x120\n" +
+	"\x05audio\x18\x01 \x01(\v2\x1a.deadbea7.backend.v1.AudioR\x05audio\x12-\n" +
+	"\x04grid\x18\x02 \x01(\v2\x19.deadbea7.backend.v1.GridR\x04grid\x12\x1b\n" +
+	"\tprior_key\x18\x03 \x01(\x05R\bpriorKey\"$\n" +
+	"\x0ePhraseResponse\x12\x12\n" +
+	"\x04pssi\x18\x01 \x01(\fR\x04pssi\"\x82\x01\n" +
+	"\vCuesRequest\x120\n" +
+	"\x05audio\x18\x01 \x01(\v2\x1a.deadbea7.backend.v1.AudioR\x05audio\x12-\n" +
+	"\x04grid\x18\x02 \x01(\v2\x19.deadbea7.backend.v1.GridR\x04grid\x12\x12\n" +
+	"\x04pssi\x18\x03 \x01(\fR\x04pssi\"<\n" +
+	"\fCuesResponse\x12,\n" +
+	"\x04cues\x18\x01 \x03(\v2\x18.deadbea7.backend.v1.CueR\x04cues\"M\n" +
+	"\x10LoudnessResponse\x129\n" +
+	"\bloudness\x18\x01 \x01(\v2\x1d.deadbea7.backend.v1.LoudnessR\bloudness\"\xa0\x01\n" +
+	"\x10WaveformResponse\x12O\n" +
+	"\bwaveform\x18\x01 \x03(\v23.deadbea7.backend.v1.WaveformResponse.WaveformEntryR\bwaveform\x1a;\n" +
+	"\rWaveformEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\"\x11\n" +
+	"\x0fReleaseResponse*\x9a\x01\n" +
 	"\x05Stage\x12\x15\n" +
 	"\x11STAGE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vSTAGE_BEATS\x10\x01\x12\r\n" +
@@ -640,10 +1384,19 @@ const file_backend_proto_rawDesc = "" +
 	"\n" +
 	"STAGE_CUES\x10\x04\x12\x12\n" +
 	"\x0eSTAGE_WAVEFORM\x10\x05\x12\x12\n" +
-	"\x0eSTAGE_LOUDNESS\x10\x062\xac\x01\n" +
+	"\x0eSTAGE_LOUDNESS\x10\x06\x12\x10\n" +
+	"\fSTAGE_DECODE\x10\a2\xa7\x06\n" +
 	"\aBackend\x12K\n" +
 	"\x04Info\x12 .deadbea7.backend.v1.InfoRequest\x1a!.deadbea7.backend.v1.InfoResponse\x12T\n" +
-	"\aAnalyze\x12#.deadbea7.backend.v1.AnalyzeRequest\x1a$.deadbea7.backend.v1.AnalyzeResponseB0Z.github.com/DEADBA5E/DEADBEA7/backend/plugin/pbb\x06proto3"
+	"\aAnalyze\x12#.deadbea7.backend.v1.AnalyzeRequest\x1a$.deadbea7.backend.v1.AnalyzeResponse\x12H\n" +
+	"\x06Decode\x12\".deadbea7.backend.v1.DecodeRequest\x1a\x1a.deadbea7.backend.v1.Audio\x12E\n" +
+	"\x05Beats\x12!.deadbea7.backend.v1.BeatsRequest\x1a\x19.deadbea7.backend.v1.Grid\x12H\n" +
+	"\x03Key\x12\x1f.deadbea7.backend.v1.KeyRequest\x1a .deadbea7.backend.v1.KeyResponse\x12Q\n" +
+	"\x06Phrase\x12\".deadbea7.backend.v1.PhraseRequest\x1a#.deadbea7.backend.v1.PhraseResponse\x12K\n" +
+	"\x04Cues\x12 .deadbea7.backend.v1.CuesRequest\x1a!.deadbea7.backend.v1.CuesResponse\x12T\n" +
+	"\bWaveform\x12!.deadbea7.backend.v1.AudioRequest\x1a%.deadbea7.backend.v1.WaveformResponse\x12T\n" +
+	"\bLoudness\x12!.deadbea7.backend.v1.AudioRequest\x1a%.deadbea7.backend.v1.LoudnessResponse\x12R\n" +
+	"\aRelease\x12!.deadbea7.backend.v1.AudioRequest\x1a$.deadbea7.backend.v1.ReleaseResponseB0Z.github.com/DEADBA5E/DEADBEA7/backend/plugin/pbb\x06proto3"
 
 var (
 	file_backend_proto_rawDescOnce sync.Once
@@ -658,34 +1411,78 @@ func file_backend_proto_rawDescGZIP() []byte {
 }
 
 var file_backend_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_backend_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_backend_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_backend_proto_goTypes = []any{
-	(Stage)(0),              // 0: deadbea7.backend.v1.Stage
-	(*InfoRequest)(nil),     // 1: deadbea7.backend.v1.InfoRequest
-	(*InfoResponse)(nil),    // 2: deadbea7.backend.v1.InfoResponse
-	(*AnalyzeRequest)(nil),  // 3: deadbea7.backend.v1.AnalyzeRequest
-	(*AnalyzeResponse)(nil), // 4: deadbea7.backend.v1.AnalyzeResponse
-	(*Beat)(nil),            // 5: deadbea7.backend.v1.Beat
-	(*Cue)(nil),             // 6: deadbea7.backend.v1.Cue
-	(*Loudness)(nil),        // 7: deadbea7.backend.v1.Loudness
-	nil,                     // 8: deadbea7.backend.v1.AnalyzeResponse.WaveformEntry
+	(Stage)(0),               // 0: deadbea7.backend.v1.Stage
+	(*InfoRequest)(nil),      // 1: deadbea7.backend.v1.InfoRequest
+	(*InfoResponse)(nil),     // 2: deadbea7.backend.v1.InfoResponse
+	(*AnalyzeRequest)(nil),   // 3: deadbea7.backend.v1.AnalyzeRequest
+	(*AnalyzeResponse)(nil),  // 4: deadbea7.backend.v1.AnalyzeResponse
+	(*Beat)(nil),             // 5: deadbea7.backend.v1.Beat
+	(*Cue)(nil),              // 6: deadbea7.backend.v1.Cue
+	(*Loudness)(nil),         // 7: deadbea7.backend.v1.Loudness
+	(*DecodeRequest)(nil),    // 8: deadbea7.backend.v1.DecodeRequest
+	(*Audio)(nil),            // 9: deadbea7.backend.v1.Audio
+	(*AudioRequest)(nil),     // 10: deadbea7.backend.v1.AudioRequest
+	(*BeatsRequest)(nil),     // 11: deadbea7.backend.v1.BeatsRequest
+	(*Grid)(nil),             // 12: deadbea7.backend.v1.Grid
+	(*KeyRequest)(nil),       // 13: deadbea7.backend.v1.KeyRequest
+	(*KeyResponse)(nil),      // 14: deadbea7.backend.v1.KeyResponse
+	(*PhraseRequest)(nil),    // 15: deadbea7.backend.v1.PhraseRequest
+	(*PhraseResponse)(nil),   // 16: deadbea7.backend.v1.PhraseResponse
+	(*CuesRequest)(nil),      // 17: deadbea7.backend.v1.CuesRequest
+	(*CuesResponse)(nil),     // 18: deadbea7.backend.v1.CuesResponse
+	(*LoudnessResponse)(nil), // 19: deadbea7.backend.v1.LoudnessResponse
+	(*WaveformResponse)(nil), // 20: deadbea7.backend.v1.WaveformResponse
+	(*ReleaseResponse)(nil),  // 21: deadbea7.backend.v1.ReleaseResponse
+	nil,                      // 22: deadbea7.backend.v1.AnalyzeResponse.WaveformEntry
+	nil,                      // 23: deadbea7.backend.v1.WaveformResponse.WaveformEntry
 }
 var file_backend_proto_depIdxs = []int32{
-	0, // 0: deadbea7.backend.v1.InfoResponse.stages:type_name -> deadbea7.backend.v1.Stage
-	0, // 1: deadbea7.backend.v1.AnalyzeRequest.stages:type_name -> deadbea7.backend.v1.Stage
-	5, // 2: deadbea7.backend.v1.AnalyzeResponse.beats:type_name -> deadbea7.backend.v1.Beat
-	6, // 3: deadbea7.backend.v1.AnalyzeResponse.cues:type_name -> deadbea7.backend.v1.Cue
-	8, // 4: deadbea7.backend.v1.AnalyzeResponse.waveform:type_name -> deadbea7.backend.v1.AnalyzeResponse.WaveformEntry
-	7, // 5: deadbea7.backend.v1.AnalyzeResponse.loudness:type_name -> deadbea7.backend.v1.Loudness
-	1, // 6: deadbea7.backend.v1.Backend.Info:input_type -> deadbea7.backend.v1.InfoRequest
-	3, // 7: deadbea7.backend.v1.Backend.Analyze:input_type -> deadbea7.backend.v1.AnalyzeRequest
-	2, // 8: deadbea7.backend.v1.Backend.Info:output_type -> deadbea7.backend.v1.InfoResponse
-	4, // 9: deadbea7.backend.v1.Backend.Analyze:output_type -> deadbea7.backend.v1.AnalyzeResponse
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: deadbea7.backend.v1.InfoResponse.stages:type_name -> deadbea7.backend.v1.Stage
+	0,  // 1: deadbea7.backend.v1.InfoResponse.calls:type_name -> deadbea7.backend.v1.Stage
+	0,  // 2: deadbea7.backend.v1.AnalyzeRequest.stages:type_name -> deadbea7.backend.v1.Stage
+	5,  // 3: deadbea7.backend.v1.AnalyzeResponse.beats:type_name -> deadbea7.backend.v1.Beat
+	6,  // 4: deadbea7.backend.v1.AnalyzeResponse.cues:type_name -> deadbea7.backend.v1.Cue
+	22, // 5: deadbea7.backend.v1.AnalyzeResponse.waveform:type_name -> deadbea7.backend.v1.AnalyzeResponse.WaveformEntry
+	7,  // 6: deadbea7.backend.v1.AnalyzeResponse.loudness:type_name -> deadbea7.backend.v1.Loudness
+	9,  // 7: deadbea7.backend.v1.AudioRequest.audio:type_name -> deadbea7.backend.v1.Audio
+	9,  // 8: deadbea7.backend.v1.BeatsRequest.audio:type_name -> deadbea7.backend.v1.Audio
+	5,  // 9: deadbea7.backend.v1.Grid.beats:type_name -> deadbea7.backend.v1.Beat
+	9,  // 10: deadbea7.backend.v1.KeyRequest.audio:type_name -> deadbea7.backend.v1.Audio
+	12, // 11: deadbea7.backend.v1.KeyRequest.grid:type_name -> deadbea7.backend.v1.Grid
+	9,  // 12: deadbea7.backend.v1.PhraseRequest.audio:type_name -> deadbea7.backend.v1.Audio
+	12, // 13: deadbea7.backend.v1.PhraseRequest.grid:type_name -> deadbea7.backend.v1.Grid
+	9,  // 14: deadbea7.backend.v1.CuesRequest.audio:type_name -> deadbea7.backend.v1.Audio
+	12, // 15: deadbea7.backend.v1.CuesRequest.grid:type_name -> deadbea7.backend.v1.Grid
+	6,  // 16: deadbea7.backend.v1.CuesResponse.cues:type_name -> deadbea7.backend.v1.Cue
+	7,  // 17: deadbea7.backend.v1.LoudnessResponse.loudness:type_name -> deadbea7.backend.v1.Loudness
+	23, // 18: deadbea7.backend.v1.WaveformResponse.waveform:type_name -> deadbea7.backend.v1.WaveformResponse.WaveformEntry
+	1,  // 19: deadbea7.backend.v1.Backend.Info:input_type -> deadbea7.backend.v1.InfoRequest
+	3,  // 20: deadbea7.backend.v1.Backend.Analyze:input_type -> deadbea7.backend.v1.AnalyzeRequest
+	8,  // 21: deadbea7.backend.v1.Backend.Decode:input_type -> deadbea7.backend.v1.DecodeRequest
+	11, // 22: deadbea7.backend.v1.Backend.Beats:input_type -> deadbea7.backend.v1.BeatsRequest
+	13, // 23: deadbea7.backend.v1.Backend.Key:input_type -> deadbea7.backend.v1.KeyRequest
+	15, // 24: deadbea7.backend.v1.Backend.Phrase:input_type -> deadbea7.backend.v1.PhraseRequest
+	17, // 25: deadbea7.backend.v1.Backend.Cues:input_type -> deadbea7.backend.v1.CuesRequest
+	10, // 26: deadbea7.backend.v1.Backend.Waveform:input_type -> deadbea7.backend.v1.AudioRequest
+	10, // 27: deadbea7.backend.v1.Backend.Loudness:input_type -> deadbea7.backend.v1.AudioRequest
+	10, // 28: deadbea7.backend.v1.Backend.Release:input_type -> deadbea7.backend.v1.AudioRequest
+	2,  // 29: deadbea7.backend.v1.Backend.Info:output_type -> deadbea7.backend.v1.InfoResponse
+	4,  // 30: deadbea7.backend.v1.Backend.Analyze:output_type -> deadbea7.backend.v1.AnalyzeResponse
+	9,  // 31: deadbea7.backend.v1.Backend.Decode:output_type -> deadbea7.backend.v1.Audio
+	12, // 32: deadbea7.backend.v1.Backend.Beats:output_type -> deadbea7.backend.v1.Grid
+	14, // 33: deadbea7.backend.v1.Backend.Key:output_type -> deadbea7.backend.v1.KeyResponse
+	16, // 34: deadbea7.backend.v1.Backend.Phrase:output_type -> deadbea7.backend.v1.PhraseResponse
+	18, // 35: deadbea7.backend.v1.Backend.Cues:output_type -> deadbea7.backend.v1.CuesResponse
+	20, // 36: deadbea7.backend.v1.Backend.Waveform:output_type -> deadbea7.backend.v1.WaveformResponse
+	19, // 37: deadbea7.backend.v1.Backend.Loudness:output_type -> deadbea7.backend.v1.LoudnessResponse
+	21, // 38: deadbea7.backend.v1.Backend.Release:output_type -> deadbea7.backend.v1.ReleaseResponse
+	29, // [29:39] is the sub-list for method output_type
+	19, // [19:29] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_backend_proto_init() }
@@ -694,13 +1491,14 @@ func file_backend_proto_init() {
 		return
 	}
 	file_backend_proto_msgTypes[3].OneofWrappers = []any{}
+	file_backend_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_backend_proto_rawDesc), len(file_backend_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -29,8 +29,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Backend_Info_FullMethodName    = "/deadbea7.backend.v1.Backend/Info"
-	Backend_Analyze_FullMethodName = "/deadbea7.backend.v1.Backend/Analyze"
+	Backend_Info_FullMethodName     = "/deadbea7.backend.v1.Backend/Info"
+	Backend_Analyze_FullMethodName  = "/deadbea7.backend.v1.Backend/Analyze"
+	Backend_Decode_FullMethodName   = "/deadbea7.backend.v1.Backend/Decode"
+	Backend_Beats_FullMethodName    = "/deadbea7.backend.v1.Backend/Beats"
+	Backend_Key_FullMethodName      = "/deadbea7.backend.v1.Backend/Key"
+	Backend_Phrase_FullMethodName   = "/deadbea7.backend.v1.Backend/Phrase"
+	Backend_Cues_FullMethodName     = "/deadbea7.backend.v1.Backend/Cues"
+	Backend_Waveform_FullMethodName = "/deadbea7.backend.v1.Backend/Waveform"
+	Backend_Loudness_FullMethodName = "/deadbea7.backend.v1.Backend/Loudness"
+	Backend_Release_FullMethodName  = "/deadbea7.backend.v1.Backend/Release"
 )
 
 // BackendClient is the client API for Backend service.
@@ -41,6 +49,17 @@ type BackendClient interface {
 	Info(ctx context.Context, in *InfoRequest, opts ...grpc.CallOption) (*InfoResponse, error)
 	// Analyzes one whole track. Cancelling the call cancels the analysis.
 	Analyze(ctx context.Context, in *AnalyzeRequest, opts ...grpc.CallOption) (*AnalyzeResponse, error)
+	// Per-stage calls, listed in InfoResponse.calls; the others answer UNIMPLEMENTED. The host
+	// decodes once with one backend's Decode and passes the Audio to any backend's stage calls, with
+	// the upstream results each stage needs. Release ends an Audio's use by this backend.
+	Decode(ctx context.Context, in *DecodeRequest, opts ...grpc.CallOption) (*Audio, error)
+	Beats(ctx context.Context, in *BeatsRequest, opts ...grpc.CallOption) (*Grid, error)
+	Key(ctx context.Context, in *KeyRequest, opts ...grpc.CallOption) (*KeyResponse, error)
+	Phrase(ctx context.Context, in *PhraseRequest, opts ...grpc.CallOption) (*PhraseResponse, error)
+	Cues(ctx context.Context, in *CuesRequest, opts ...grpc.CallOption) (*CuesResponse, error)
+	Waveform(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*WaveformResponse, error)
+	Loudness(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*LoudnessResponse, error)
+	Release(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*ReleaseResponse, error)
 }
 
 type backendClient struct {
@@ -71,6 +90,86 @@ func (c *backendClient) Analyze(ctx context.Context, in *AnalyzeRequest, opts ..
 	return out, nil
 }
 
+func (c *backendClient) Decode(ctx context.Context, in *DecodeRequest, opts ...grpc.CallOption) (*Audio, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Audio)
+	err := c.cc.Invoke(ctx, Backend_Decode_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Beats(ctx context.Context, in *BeatsRequest, opts ...grpc.CallOption) (*Grid, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Grid)
+	err := c.cc.Invoke(ctx, Backend_Beats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Key(ctx context.Context, in *KeyRequest, opts ...grpc.CallOption) (*KeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(KeyResponse)
+	err := c.cc.Invoke(ctx, Backend_Key_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Phrase(ctx context.Context, in *PhraseRequest, opts ...grpc.CallOption) (*PhraseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PhraseResponse)
+	err := c.cc.Invoke(ctx, Backend_Phrase_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Cues(ctx context.Context, in *CuesRequest, opts ...grpc.CallOption) (*CuesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CuesResponse)
+	err := c.cc.Invoke(ctx, Backend_Cues_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Waveform(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*WaveformResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(WaveformResponse)
+	err := c.cc.Invoke(ctx, Backend_Waveform_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Loudness(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*LoudnessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LoudnessResponse)
+	err := c.cc.Invoke(ctx, Backend_Loudness_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *backendClient) Release(ctx context.Context, in *AudioRequest, opts ...grpc.CallOption) (*ReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReleaseResponse)
+	err := c.cc.Invoke(ctx, Backend_Release_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BackendServer is the server API for Backend service.
 // All implementations must embed UnimplementedBackendServer
 // for forward compatibility.
@@ -79,6 +178,17 @@ type BackendServer interface {
 	Info(context.Context, *InfoRequest) (*InfoResponse, error)
 	// Analyzes one whole track. Cancelling the call cancels the analysis.
 	Analyze(context.Context, *AnalyzeRequest) (*AnalyzeResponse, error)
+	// Per-stage calls, listed in InfoResponse.calls; the others answer UNIMPLEMENTED. The host
+	// decodes once with one backend's Decode and passes the Audio to any backend's stage calls, with
+	// the upstream results each stage needs. Release ends an Audio's use by this backend.
+	Decode(context.Context, *DecodeRequest) (*Audio, error)
+	Beats(context.Context, *BeatsRequest) (*Grid, error)
+	Key(context.Context, *KeyRequest) (*KeyResponse, error)
+	Phrase(context.Context, *PhraseRequest) (*PhraseResponse, error)
+	Cues(context.Context, *CuesRequest) (*CuesResponse, error)
+	Waveform(context.Context, *AudioRequest) (*WaveformResponse, error)
+	Loudness(context.Context, *AudioRequest) (*LoudnessResponse, error)
+	Release(context.Context, *AudioRequest) (*ReleaseResponse, error)
 	mustEmbedUnimplementedBackendServer()
 }
 
@@ -94,6 +204,30 @@ func (UnimplementedBackendServer) Info(context.Context, *InfoRequest) (*InfoResp
 }
 func (UnimplementedBackendServer) Analyze(context.Context, *AnalyzeRequest) (*AnalyzeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Analyze not implemented")
+}
+func (UnimplementedBackendServer) Decode(context.Context, *DecodeRequest) (*Audio, error) {
+	return nil, status.Error(codes.Unimplemented, "method Decode not implemented")
+}
+func (UnimplementedBackendServer) Beats(context.Context, *BeatsRequest) (*Grid, error) {
+	return nil, status.Error(codes.Unimplemented, "method Beats not implemented")
+}
+func (UnimplementedBackendServer) Key(context.Context, *KeyRequest) (*KeyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Key not implemented")
+}
+func (UnimplementedBackendServer) Phrase(context.Context, *PhraseRequest) (*PhraseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Phrase not implemented")
+}
+func (UnimplementedBackendServer) Cues(context.Context, *CuesRequest) (*CuesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Cues not implemented")
+}
+func (UnimplementedBackendServer) Waveform(context.Context, *AudioRequest) (*WaveformResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Waveform not implemented")
+}
+func (UnimplementedBackendServer) Loudness(context.Context, *AudioRequest) (*LoudnessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Loudness not implemented")
+}
+func (UnimplementedBackendServer) Release(context.Context, *AudioRequest) (*ReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Release not implemented")
 }
 func (UnimplementedBackendServer) mustEmbedUnimplementedBackendServer() {}
 func (UnimplementedBackendServer) testEmbeddedByValue()                 {}
@@ -152,6 +286,150 @@ func _Backend_Analyze_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Backend_Decode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecodeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Decode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Decode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Decode(ctx, req.(*DecodeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Beats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Beats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Beats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Beats(ctx, req.(*BeatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Key_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(KeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Key(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Key_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Key(ctx, req.(*KeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Phrase_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PhraseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Phrase(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Phrase_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Phrase(ctx, req.(*PhraseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Cues_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CuesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Cues(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Cues_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Cues(ctx, req.(*CuesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Waveform_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AudioRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Waveform(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Waveform_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Waveform(ctx, req.(*AudioRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Loudness_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AudioRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Loudness(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Loudness_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Loudness(ctx, req.(*AudioRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Backend_Release_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AudioRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BackendServer).Release(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Backend_Release_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BackendServer).Release(ctx, req.(*AudioRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Backend_ServiceDesc is the grpc.ServiceDesc for Backend service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -166,6 +444,38 @@ var Backend_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Analyze",
 			Handler:    _Backend_Analyze_Handler,
+		},
+		{
+			MethodName: "Decode",
+			Handler:    _Backend_Decode_Handler,
+		},
+		{
+			MethodName: "Beats",
+			Handler:    _Backend_Beats_Handler,
+		},
+		{
+			MethodName: "Key",
+			Handler:    _Backend_Key_Handler,
+		},
+		{
+			MethodName: "Phrase",
+			Handler:    _Backend_Phrase_Handler,
+		},
+		{
+			MethodName: "Cues",
+			Handler:    _Backend_Cues_Handler,
+		},
+		{
+			MethodName: "Waveform",
+			Handler:    _Backend_Waveform_Handler,
+		},
+		{
+			MethodName: "Loudness",
+			Handler:    _Backend_Loudness_Handler,
+		},
+		{
+			MethodName: "Release",
+			Handler:    _Backend_Release_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

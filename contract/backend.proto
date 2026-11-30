@@ -18,6 +18,18 @@ service Backend {
   rpc Info(InfoRequest) returns (InfoResponse);
   // Analyzes one whole track. Cancelling the call cancels the analysis.
   rpc Analyze(AnalyzeRequest) returns (AnalyzeResponse);
+
+  // Per-stage calls, listed in InfoResponse.calls; the others answer UNIMPLEMENTED. The host
+  // decodes once with one backend's Decode and passes the Audio to any backend's stage calls, with
+  // the upstream results each stage needs. Release ends an Audio's use by this backend.
+  rpc Decode(DecodeRequest) returns (Audio);
+  rpc Beats(BeatsRequest) returns (Grid);
+  rpc Key(KeyRequest) returns (KeyResponse);
+  rpc Phrase(PhraseRequest) returns (PhraseResponse);
+  rpc Cues(CuesRequest) returns (CuesResponse);
+  rpc Waveform(AudioRequest) returns (WaveformResponse);
+  rpc Loudness(AudioRequest) returns (LoudnessResponse);
+  rpc Release(AudioRequest) returns (ReleaseResponse);
 }
 
 enum Stage {
@@ -28,6 +40,8 @@ enum Stage {
   STAGE_CUES = 4;
   STAGE_WAVEFORM = 5;
   STAGE_LOUDNESS = 6;
+  // Only in InfoResponse.calls: the backend implements Decode.
+  STAGE_DECODE = 7;
 }
 
 message InfoRequest {}
@@ -39,6 +53,8 @@ message InfoResponse {
   string version = 2;
   // The stages it can analyze. STAGE_BEATS is required.
   repeated Stage stages = 3;
+  // The per-stage calls it implements.
+  repeated Stage calls = 4;
 }
 
 message AnalyzeRequest {
@@ -95,3 +111,75 @@ message Loudness {
   float peak = 4;
   double sample_peak = 5;
 }
+
+message DecodeRequest {
+  // Absolute path of the audio file.
+  string path = 1;
+  // Directory to write the PCM file in; the host removes it after the analysis.
+  string dir = 2;
+}
+
+// A decoded track.
+message Audio {
+  // Absolute path of the PCM file, in the DEADBEA7 PCM format (doc/spec/18-backends.md): the exact
+  // float32 samples every stage of every backend analyzes.
+  string pcm = 1;
+  // Absolute path of the audio file it was decoded from.
+  string source = 2;
+}
+
+message AudioRequest {
+  Audio audio = 1;
+}
+
+message BeatsRequest {
+  Audio audio = 1;
+  int32 bpm_range = 2;
+}
+
+message Grid {
+  // BPM*100.
+  int32 bpm = 1;
+  repeated Beat beats = 2;
+}
+
+message KeyRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+}
+
+message KeyResponse {
+  optional int32 key = 1;
+}
+
+message PhraseRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+  int32 prior_key = 3;
+}
+
+message PhraseResponse {
+  // The ANLZ PSSI tag; empty when the track has no phrases.
+  bytes pssi = 1;
+}
+
+message CuesRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+  // The phrases the cues are placed on (mood and each phrase's beat and kind).
+  bytes pssi = 3;
+}
+
+message CuesResponse {
+  repeated Cue cues = 1;
+}
+
+message LoudnessResponse {
+  Loudness loudness = 1;
+}
+
+message WaveformResponse {
+  map<string, bytes> waveform = 1;
+}
+
+message ReleaseResponse {}

@@ -31,12 +31,14 @@ var ErrBackend = errors.New("analyze: unknown backend")
 type Options struct {
 	BPMRange   int
 	Backend    Backend
+	Cache      *backend.Cache
 	NoCue      bool
 	NoKey      bool
 	NoLoudness bool
 	NoPhrase   bool
 	NoWaveform bool
 	PriorKey   int
+	Stages     map[backend.Stage]Backend
 }
 
 type Beat struct {
@@ -104,7 +106,7 @@ type Result struct {
 }
 
 func File(ctx context.Context, path string, o Options) (*Result, error) {
-	b, err := Open(o.Backend)
+	b, err := o.backend()
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +119,22 @@ func File(ctx context.Context, path string, o Options) (*Result, error) {
 		return nil, err
 	}
 	return fromBackend(path, br, o)
+}
+
+// ! With per-stage backends or a cache, the analysis runs stage by stage (backend.Compose);
+// ! otherwise the backend analyzes the whole track in one call.
+func (o Options) backend() (backend.Backend, error) {
+	def, err := Open(o.Backend)
+	if err != nil || len(o.Stages) == 0 && o.Cache == nil {
+		return def, err
+	}
+	use := map[backend.Stage]backend.Backend{}
+	for s, name := range o.Stages {
+		if use[s], err = Open(name); err != nil {
+			return nil, err
+		}
+	}
+	return backend.Compose(def, use, o.Cache), nil
 }
 
 func (o Options) stages() []backend.Stage {

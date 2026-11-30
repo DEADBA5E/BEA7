@@ -41,7 +41,8 @@ type Backend interface {
 ## Plugins (`backend/plugin`)
 
 Plugins use [hashicorp/go-plugin](https://github.com/hashicorp/go-plugin) over gRPC; the service is
-`contract/backend.proto` (package `deadbea7.backend.v1`). go-plugin and gRPC are linked only by
+`contract/backend.proto` (package `deadbea7.backend.v1`): whole-track `Analyze` and the per-stage
+calls below. go-plugin and gRPC are linked only by
 `backend/plugin` and the programs that use it; the stage packages and `backend` don't depend on them.
 
 **Discovery** (`plugin.Find`, `plugin.List`): the first executable `deadbea7-backend-<name>` (or
@@ -111,9 +112,10 @@ synced stdio. go-plugin's own log lines are shown from level warn up.
 - Without `-short` and with the Wired CD audio (`internal/fixture`), all 16 tracks match the
   goldens exactly: BPM, `PQTZ`, `PQT2`, key, `PSSI` (prior-key byte masked), auto cues, all eight
   waveform tags and the loudness. [V]
+- When the backend serves every per-stage call, the same 16 tracks through `Compose(b, nil, nil)`.
 
-`TestConformance` runs the suite on `go` in-process, the `go` plugin and the `rekordbox` plugin. All
-three pass all 16 tracks. [V] `fixture.Plugins` builds this checkout's plugins into `.cache/plugins`
+`TestConformance` runs the suite on `go` in-process, the `go` plugin and the `rekordbox` plugin, plus
+the mixed composition above. All of them pass all 16 tracks. [V] `fixture.Plugins` builds this checkout's plugins into `.cache/plugins`
 and puts them first on `$DEADBEA7_PLUGIN_PATH`, so tests always run the plugins of the code under
 test. The `analyze` tests reach `rekordbox` the same way. CI (`-short`, no rekordbox, no audio) runs
 the transport tests in `backend/plugin`:
@@ -126,24 +128,92 @@ the transport tests in `backend/plugin`:
 A third-party plugin is checked with `deadbea7 compare -a go -b <name> FILE...`, or with a Go test
 that calls `backendtest.Run` on `plugin.Open(path)`.
 
-## Next: per-stage calls
+## Per-stage calls
 
-v1 analyzes whole tracks: the request names the stages, and the backend runs its own decoder and
-every stage. The protocol will grow per-stage RPCs, added to `v1` under the rules above:
+Besides whole-track `Analyze`, a backend can serve each stage as its own call
+(`backend.Stager`, the RPCs `Decode`, `Beats`, `Key`, `Phrase`, `Cues`, `Waveform`, `Loudness`,
+`Release`). `Info.Calls` lists the ones it implements (`STAGE_DECODE` for `Decode`); the others
+answer gRPC `Unimplemented`, which the client turns into `backend.ErrUnimplemented`.
 
-1. `Decode(path) → handle`: the backend decodes once and keeps the PCM. A handle refers to a
-   memory-mapped temp file of float32 samples plus the decode facts (channels, rates, reader rate),
-   so other backends in the same host can read the same PCM without copying it over gRPC.
-2. `Beats(handle)`, `Key(handle, grid)`, `Phrase(handle, grid, prior key)`,
-   `Cues(handle, grid, phrase)`, `Waveform(handle)`, `Loudness(handle)`: the `pipeline` stage
-   interfaces (`Decoder`, `BeatAnalyzer`, …) as RPCs. They take the upstream results as messages,
-   so a host can mix stages from different backends: for example the rekordbox key on the Go grid.
-3. `Release(handle)`.
+| Call       | Input                                   | Output |
+|------------|-----------------------------------------|--------|
+| `Decode`   | audio path, directory for the PCM file  | `Audio`: PCM file path, source path |
+| `Beats`    | `Audio`, BPM range                      | `Grid`: BPM×100, beats |
+| `Key`      | `Audio`, `Grid`                         | key code or none |
+| `Phrase`   | `Audio`, `Grid`, prior key              | `PSSI` tag or none |
+| `Cues`     | `Audio`, `Grid`, `PSSI`                 | auto cues |
+| `Waveform` | `Audio`                                 | waveform tags |
+| `Loudness` | `Audio`                                 | loudness |
+| `Release`  | `Audio`                                 | (the backend drops what it kept for it) |
 
-With per-stage calls, `pipeline.Engine` can take any stage from any backend, and a stage cache keyed
-by (file hash, backend, version, stage, inputs) can skip work across runs. `Info` will list
-per-stage support, and a missing RPC answers `Unimplemented`.
+Each stage takes exactly the upstream results rekordbox's own stage uses, so stages from different
+backends compose. Cues need only the mood and each phrase's beat and kind, which `PSSI` holds
+(`cue.Input.UsePhrases`). The Go backend serves every call; `rekordbox` serves none, because
+`fullh` runs the app's whole analysis and can't take a grid from outside.
 
-The `rekordbox` plugin is a persistent process, but it still starts one `fullh` per track, which loads
-the app's analysis code each time (`13-full-harness.md`). Keeping one rekordbox runtime loaded across tracks needs the
-app's static analysis state reset between tracks, and is the next step there.
+**Shared PCM**: `Decode` writes the decoded track to a file. Every backend's stage calls read that
+file, so all of them analyze the same bits whoever decoded:
+
+- The file is in the DEADBEA7 PCM format (`pipeline.WritePCM`/`ReadPCM`), all little-endian:
+
+  ```
+  "DB7PCM\0\x01"   magic, 8 bytes
+  u32 reader_sr      the reader's own rate (WaveCreator's, 13-aac.md §6)
+  u32 flags          bit 0: the ML reader is the legacy reader
+  stream legacy      the reader of CBeatAnalyzeThread (legacy beats, key, phrase, cue, waveforms, loudness)
+  stream ml          madmom's reader, absent when flag bit 0 is set
+
+  stream: u32 channels (1|2), u32 sr, u32 frames, u32 right (0 none, 1 same as left, 2 follows),
+          f32[frames] left, f32[frames] right if right == 2
+  ```
+
+- Samples are the decoder's float32 values, bit for bit.
+- The Go backend keeps the tracks it decoded or read, by PCM path, until `Release`, so the stage
+  calls of one analysis read the file at most once per backend.
+
+**Composition** (`backend.Compose(def, use, cache)`): an `analyze.Backend` that runs:
+
+- the decode, and every stage not in `use`, on `def`;
+- the stages listed in `use` on the backends given there.
+
+It checks every needed call against `Info.Calls` before decoding. The decode happens lazily, into
+a fresh temp directory that is removed after the analysis, and every backend that touched the
+`Audio` gets `Release`. The order matches `pipeline.Engine.Analyze`: waveform and loudness from the
+start, beats, then key alongside phrase, then cues. Phrases are analyzed when cues are wanted, even
+if phrases are not.
+
+Composed runs are bit-identical to whole-track runs. On all 16 Wired tracks:
+
+- the `go` backend through its own per-stage calls, in-process and as a plugin, matches the goldens
+  exactly; [V]
+- a mix where the `go` plugin decodes and runs phrase and waveform while the in-process `go`
+  backend runs beats, key, cues and loudness on the plugin's PCM file also matches exactly. [V]
+
+**Stage cache** (`backend.Cache`): with a cache, composed runs store each stage's result under
+sha256 of:
+
+- the cache format;
+- the audio file's sha256;
+- the backend's name and version;
+- the stage;
+- the stage's inputs (BPM range, grid, prior key, `PSSI`).
+
+Values are gob files under `<user cache>/deadbea7/stages/`. A track whose stages are all cached is
+not decoded. Results of development builds are never cached: version empty, `(devel)` or ending in
+`+dirty`, because their code changes without their version changing.
+
+**Use**:
+
+- `deadbea7 analyze -stage key=NAME` runs one stage on another backend; it's repeatable, and
+  `-stage decode=NAME` picks the decoder.
+- `-cache` turns on the stage cache.
+- Either flag makes the analysis run stage by stage.
+- From Go: `analyze.Options.Stages` and `analyze.Options.Cache`.
+
+## Next
+
+- Stages for `rekordbox`: `fullh` entry points that start from a given grid (key, phrase, cue on
+  the app's code) would let `rekordbox` serve stage calls and be mixed with others.
+- The `rekordbox` plugin is a persistent process, but it still starts one `fullh` per track, which
+  loads the app's analysis code each time (`13-full-harness.md`). Keeping one rekordbox runtime
+  loaded across tracks needs the app's static analysis state reset between tracks.

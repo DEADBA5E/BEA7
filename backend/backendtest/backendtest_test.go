@@ -28,6 +28,15 @@ func TestConformance(t *testing.T) {
 		needAssets(t)
 		backendtest.Run(t, open(t, "go"))
 	})
+	t.Run("mixed", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("builds and starts the go plugin")
+		}
+		needAssets(t)
+		local := pipeline.DefaultBackend()
+		backendtest.Wired(t, backend.Compose(open(t, "go"), map[backend.Stage]backend.Backend{backend.Beats: local, backend.Key: local,
+			backend.Cues: local, backend.Loudness: local}, nil))
+	})
 	t.Run("rekordbox-plugin", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("builds and starts the rekordbox plugin")

@@ -33,7 +33,47 @@ func TestMain(m *testing.M) {
 type fake struct{}
 
 func (fake) Info(context.Context) (*backend.Info, error) {
-	return &backend.Info{Name: "fake", Stages: []backend.Stage{backend.Beats, backend.Loudness}, Version: "1.2.3"}, nil
+	return &backend.Info{Calls: []backend.Stage{backend.Decode, backend.Beats}, Name: "fake", Stages: []backend.Stage{backend.Beats, backend.Loudness},
+		Version: "1.2.3"}, nil
+}
+
+func (fake) Decode(_ context.Context, path, dir string) (*backend.Audio, error) {
+	return &backend.Audio{PCM: dir + "/x.pcm", Source: path}, nil
+}
+
+func (fake) Beats(_ context.Context, a *backend.Audio, bpmRange int) (*backend.Grid, error) {
+	return &backend.Grid{BPM: int32(bpmRange), Beats: sample().Beats}, nil
+}
+
+func (fake) Key(_ context.Context, a *backend.Audio, g *backend.Grid) (*int, error) {
+	if a.PCM == "/nokey" {
+		return nil, nil
+	}
+	k := len(g.Beats)
+	return &k, nil
+}
+
+func (fake) Phrase(_ context.Context, a *backend.Audio, g *backend.Grid, priorKey int) ([]byte, error) {
+	return []byte(a.Source + string(rune('0'+priorKey))), nil
+}
+
+func (fake) Cues(_ context.Context, _ *backend.Audio, g *backend.Grid, pssi []byte) ([]backend.Cue, error) {
+	return []backend.Cue{{InMsec: int(g.BPM), Kind: len(pssi)}}, nil
+}
+
+func (fake) Waveform(context.Context, *backend.Audio) (map[string][]byte, error) {
+	return nil, errors.Wrap(backend.ErrUnimplemented, "no waveforms")
+}
+
+func (fake) Loudness(context.Context, *backend.Audio) (*loudness.Result, error) {
+	return sample().Loudness, nil
+}
+
+func (fake) Release(_ context.Context, a *backend.Audio) error {
+	if a.PCM != "/a.pcm" {
+		return errors.New("unknown audio")
+	}
+	return nil
 }
 
 func (fake) Analyze(ctx context.Context, r *backend.Request) (*backend.Result, error) {
@@ -87,7 +127,8 @@ func TestPlugin(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := (&backend.Info{Name: "fake", Stages: []backend.Stage{backend.Beats, backend.Loudness}, Version: "1.2.3"}); !reflect.DeepEqual(i, want) {
+		if want := (&backend.Info{Calls: []backend.Stage{backend.Decode, backend.Beats}, Name: "fake",
+			Stages: []backend.Stage{backend.Beats, backend.Loudness}, Version: "1.2.3"}); !reflect.DeepEqual(i, want) {
 			t.Errorf("info %+v, want %+v", i, want)
 		}
 	})
@@ -153,6 +194,65 @@ func TestPlugin(t *testing.T) {
 				}
 				if want := sample(); !reflect.DeepEqual(got, want) {
 					t.Errorf("result %+v\nwant   %+v", got, want)
+				}
+			},
+		} {
+			t.Run(name, func(t *testing.T) { check(t) })
+		}
+	})
+	t.Run("stages", func(t *testing.T) {
+		st := b.(backend.Stager)
+		a := &backend.Audio{PCM: "/a.pcm", Source: "/a.mp3"}
+		g := &backend.Grid{BPM: 12584, Beats: sample().Beats}
+		for name, check := range map[string]func(t *testing.T){
+			"beats": func(t *testing.T) {
+				got, err := st.Beats(ctx, a, 3)
+				if err != nil || got.BPM != 3 || !reflect.DeepEqual(got.Beats, sample().Beats) {
+					t.Errorf("grid %+v, error %v", got, err)
+				}
+			},
+			"cues": func(t *testing.T) {
+				got, err := st.Cues(ctx, a, g, []byte("PSSI"))
+				if err != nil || !reflect.DeepEqual(got, []backend.Cue{{InMsec: 12584, Kind: 4}}) {
+					t.Errorf("cues %+v, error %v", got, err)
+				}
+			},
+			"decode": func(t *testing.T) {
+				got, err := st.Decode(ctx, "/a.mp3", "/tmp")
+				if err != nil || *got != (backend.Audio{PCM: "/tmp/x.pcm", Source: "/a.mp3"}) {
+					t.Errorf("audio %+v, error %v", got, err)
+				}
+			},
+			"key": func(t *testing.T) {
+				got, err := st.Key(ctx, a, g)
+				if err != nil || got == nil || *got != 2 {
+					t.Errorf("key %v, error %v", got, err)
+				}
+				if got, err := st.Key(ctx, &backend.Audio{PCM: "/nokey"}, g); err != nil || got != nil {
+					t.Errorf("key %v, error %v; want none", got, err)
+				}
+			},
+			"loudness": func(t *testing.T) {
+				if got, err := st.Loudness(ctx, a); err != nil || !reflect.DeepEqual(got, sample().Loudness) {
+					t.Errorf("loudness %+v, error %v", got, err)
+				}
+			},
+			"phrase": func(t *testing.T) {
+				if got, err := st.Phrase(ctx, a, g, 7); err != nil || string(got) != "/a.mp37" {
+					t.Errorf("PSSI %q, error %v", got, err)
+				}
+			},
+			"release": func(t *testing.T) {
+				if err := st.Release(ctx, a); err != nil {
+					t.Error(err)
+				}
+				if err := st.Release(ctx, &backend.Audio{PCM: "/b.pcm"}); err == nil || !strings.Contains(err.Error(), "unknown audio") {
+					t.Errorf("error %v, want the backend's", err)
+				}
+			},
+			"unimplemented": func(t *testing.T) {
+				if _, err := st.Waveform(ctx, a); !errors.Is(err, backend.ErrUnimplemented) {
+					t.Errorf("error %v, want ErrUnimplemented", err)
 				}
 			},
 		} {

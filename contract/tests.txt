@@ -36,6 +36,9 @@ github.com/DEADBA5E/DEADBEA7/analyze_test
     beats-only
       go
       rekordbox
+  TestStages
+    mixed [slow]
+    unknown-backend
   TestWired [slow]
     compare
       110014017
@@ -256,6 +259,7 @@ github.com/DEADBA5E/DEADBEA7/backend/backendtest_test
   TestConformance
     go
     go-plugin [slow]
+    mixed [slow]
     rekordbox-plugin [slow]
 github.com/DEADBA5E/DEADBEA7/backend/plugin_test
   TestFind
@@ -275,6 +279,26 @@ github.com/DEADBA5E/DEADBEA7/backend/plugin_test
       request
       result
     info
+    stages
+      beats
+      cues
+      decode
+      key
+      loudness
+      phrase
+      release
+      unimplemented
+github.com/DEADBA5E/DEADBEA7/backend_test
+  TestCompose
+    cache
+      audio
+      dirty
+      hit
+      version
+    error
+    mixed
+    stages
+    unimplemented
 github.com/DEADBA5E/DEADBEA7/beat/ba2
   TestAnalyzer
     click
@@ -1651,6 +1675,17 @@ github.com/DEADBA5E/DEADBEA7/pipeline
     format
       track
       track.wav
+  TestPCMFile
+    reject
+      magic
+      short
+      truncated
+    roundtrip
+      empty
+      mono-left
+      mono-same
+      shared
+      two-readers
   TestWired [slow]
     stages
       110014017
