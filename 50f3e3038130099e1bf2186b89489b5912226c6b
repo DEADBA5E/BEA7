@@ -1,0 +1,48 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "0d99b25e6b42da7dd656f9220fb54e9a71fe8c43",
+  "cost_usd": 0.7413109,
+  "findings": [
+    {
+      "file": "analyze/analyze.go",
+      "line": 167,
+      "message": "Open caches a plugin client for the life of the process and never checks whether it has exited. If a plugin process dies (crash, OOM on a long mix, killed), every later analyze.File call for that backend fails with a transport error until the host restarts. Check `c.c.Exited()` and drop or restart dead entries.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/plugin/find.go",
+      "line": 34,
+      "message": "exec.LookPath on an already-joined path skips Go's ErrDot protection, so a relative entry such as `.` in $PATH or $DEADBEA7_PLUGIN_PATH will run `./deadbea7-backend-NAME` from the current directory. Skip relative directories, or resolve them with filepath.IsAbs before the lookup, so a backend name can't run a binary planted in the working directory.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/plugin/plugin.go",
+      "line": 56,
+      "message": "exitWithParent waits for os.Getppid() to change. On Windows the parent pid never changes after the parent exits, so plugins outlive a crashed host there. That contradicts the spec's 'within a second of its parent process dying', even though the spec mentions `.exe` and TCP on Windows. Either document it as Unix-only or check whether the parent process is still alive.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec/18-backends.md",
+      "line": 115,
+      "message": "The spec calls the test helper `fixture.Plugins`, but the function is `backendtest.Plugins` in backend/backendtest/plugins.go. Anyone following the doc will look in the wrong package.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 16,
+      "message": "The usage text still says `-backend go|rekordbox`. The flag help and README now accept any installed plugin name, so the CLI's own usage understates what the flag accepts.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/backendtest/backendtest.go",
+      "line": 75,
+      "message": "On a key mismatch, the message formats `r.Key` (an *int) with %v, so it prints a pointer address instead of the key the backend returned. That makes a conformance failure hard to diagnose; dereference it when it's non-nil.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds a backend interface and a go-plugin/gRPC protocol for analysis backends, moves rekordbox out of process into a plugin, and adds a conformance suite, a `backends` command and PSSI parsing in phrase. The design is sound and well tested; I found only minor robustness and doc issues.",
+  "tree": "50f3e3038130099e1bf2186b89489b5912226c6b",
+  "version": 1
+}
