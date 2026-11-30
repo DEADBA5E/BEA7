@@ -6,6 +6,7 @@ require (
 	github.com/DEADBA5E/tools/code v0.0.0-20261130110741-cf4cebb4ac63
 	github.com/cockroachdb/errors v1.14.0
 	github.com/mewkiz/flac v1.0.14
+	golang.org/x/sys v0.50.0
 	golang.org/x/tools v0.53.0
 )
 
@@ -23,7 +24,6 @@ require (
 	github.com/rogpeppe/go-internal v1.15.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
 )
