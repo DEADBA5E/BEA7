@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sync"
 
 	"github.com/cockroachdb/errors"
@@ -37,10 +38,7 @@ func (b engineBackend) engine() (*Engine, error) {
 }
 
 func (engineBackend) Info(context.Context) (*backend.Info, error) {
-	v := "(devel)"
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-		v = bi.Main.Version
-	}
+	v := moduleVersion()
 	if p, err := assets.Open(); err == nil {
 		if id, err := p.ID(); err == nil {
 			v += " assets " + id
@@ -48,6 +46,40 @@ func (engineBackend) Info(context.Context) (*backend.Info, error) {
 	}
 	return &backend.Info{Calls: append([]backend.Stage{backend.Decode}, backend.AllStages...), Name: "go", Stages: backend.AllStages,
 		Version: v}, nil
+}
+
+const modulePath = "github.com/DEADBA5E/DEADBEA7"
+
+// ! moduleVersion is the version of this module in the running program, which is the main module
+// ! only for DEADBEA7's own commands; anything else (a replace by a local path, no build info)
+// ! counts as a development build.
+func moduleVersion() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "(devel)"
+	}
+	return versionIn(bi)
+}
+
+func versionIn(bi *debug.BuildInfo) string {
+	m := &bi.Main
+	if m.Path != modulePath {
+		i := slices.IndexFunc(bi.Deps, func(d *debug.Module) bool { return d.Path == modulePath })
+		if i < 0 {
+			return "(devel)"
+		}
+		m = bi.Deps[i]
+	}
+	if m.Replace != nil {
+		if m.Replace.Version == "" {
+			return "(devel)"
+		}
+		return m.Replace.Path + "@" + m.Replace.Version
+	}
+	if m.Version == "" {
+		return "(devel)"
+	}
+	return m.Version
 }
 
 func (b engineBackend) Analyze(ctx context.Context, r *backend.Request) (*backend.Result, error) {

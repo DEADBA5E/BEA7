@@ -208,7 +208,12 @@ Results of development builds are never cached: version empty, starting with `(d
 containing `+dirty`, because their code changes without their version changing. The `go`
 backend's version ends in ` assets <id>`, where `assets.Pack.ID` hashes each pinned asset file's
 name, size and modification time. A different or upgraded rekordbox install or asset export
-therefore misses the cache.
+therefore misses the cache. The module version is DEADBEA7's own, looked up in the running
+program's build info, so a program that uses `analyze` as a library also misses the cache when it
+upgrades DEADBEA7. A `replace` by a local path counts as a development build.
+
+The cache works through per-stage calls, so it needs a backend that has them. With `rekordbox`,
+`-cache` fails before decoding with "rekordbox has no per-stage call for decode".
 
 **Use**:
 

@@ -1695,6 +1695,14 @@ github.com/DEADBA5E/DEADBEA7/pipeline
       mono-same
       shared
       two-readers
+  TestVersion
+    module
+      absent
+      command
+      devel
+      library
+      replaced-fork
+      replaced-local
   TestWired [slow]
     stages
       110014017
