@@ -1,0 +1,36 @@
+{
+  "base": "1bb7cd8763b4a7b494de8375599abc5f0f2d02c7",
+  "commit": "ce12c8344256a7eaba920565c7cdfcaddf6a6108",
+  "cost_usd": 1.5287004999999998,
+  "findings": [
+    {
+      "file": "doc/spec/16-waveform-color.md",
+      "line": 256,
+      "message": "§9 still says `color(in, r)` passes `in.SR` as the reader rate and that the pipeline must still supply it. f5232be added `Input.ReaderSR` and `pipeline.Decoded.ReaderSR`, and `color` now uses `cmp.Or(in.ReaderSR, in.SR)`. Readers of the spec will think HE-AAC files are still wrong. Line 38 has the same problem: it says the rate is `colorAt`'s second argument instead of naming `Input.ReaderSR`.",
+      "severity": "advice"
+    },
+    {
+      "file": "waveform/waveform.go",
+      "line": 9,
+      "message": "Nothing uses `ErrNotImplemented`. It is left over from the stub step, now that `Analyze` produces every tag. It is still exported, so callers may think part of the package is unimplemented. Remove it.",
+      "severity": "advice"
+    },
+    {
+      "file": "waveform/color_stage_test.go",
+      "line": 75,
+      "message": "The body of `checkStages` sits inside two empty nested blocks (`{ { ... } }`), which looks like a leftover from removing loops. The blocks only add indentation and are not idiomatic Go. Flatten the function body.",
+      "severity": "advice"
+    },
+    {
+      "file": "rekordbox/csrc/fullh.c",
+      "line": 363,
+      "message": "This comment points to doc/spec/15-waveform.md, which does not exist. The tag layouts are in 15-waveform-mono.md and 16-waveform-color.md.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The branch adds rekordbox's mono, colour and 3-band waveforms and its loudness/auto gain to the Go backend, the rekordbox backend, the pipeline and the analyze CLI/JSON, with goldens and specs. I found no correctness problems in the code paths I checked. The remaining issues are stale docs and leftover code.",
+  "tree": "2b668b73faa6f0aa23eaf60014ca622b44d0dd22",
+  "version": 1
+}
