@@ -1,0 +1,30 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "b18a9c34e056d88fafe74602176af20b5deb8eed",
+  "cost_usd": 1.3647141,
+  "findings": [
+    {
+      "file": "backend/compose.go",
+      "line": 219,
+      "message": "cacheKey gob-encodes the stage inputs, and gob writes a type ID for each struct, including the Grid passed to key, phrase and cues. Those IDs come from a process-wide counter and depend on which types were encoded earlier and in what order. So the same grid hashes to different keys in cold and warm runs. Key, phrase and cues miss on every new run, and -cache never skips decoding. The in-process 'hit' test can't catch this. Hash the inputs with a deterministic encoding, such as the PQTZ bytes for the grid.",
+      "severity": "blocking"
+    },
+    {
+      "file": "pipeline/backend.go",
+      "line": 24,
+      "message": "Engine.Backend() wraps an arbitrary Engine, which may hold a custom pack or custom analyzers. Its Info still reports name \"go\" and the default pack's version and assets ID, so with a cache it would share entries with the default engine. Report the engine's own pack ID, or a development version so its results are never cached.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 281,
+      "message": "When beats, key or phrase fails, analyze still waits for the waveform and loudness goroutines to finish on the uncancelled run.ctx. A failed track therefore still pays for the full waveform and loudness analysis. Derive a cancellable context and cancel it on the first error.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range adds pluggable analysis backends (go-plugin/gRPC), per-stage calls with a shared PCM file, composed mixed-backend runs and an on-disk stage cache. Analysis results stay correct. The stage cache does not work across processes: its keys depend on gob's per-process type IDs, so cached key, phrase and cue results are never found again in a later run.",
+  "tree": "593b1379851c40814ad145477814b0be1dffb76c",
+  "version": 1
+}
