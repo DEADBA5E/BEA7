@@ -17,6 +17,7 @@ import (
 func analyzeCmd(ctx context.Context, args []string) error {
 	fl := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	backend := fl.String("backend", string(analyze.Go), "go (pure Go) or rekordbox (the installed app's own code, macOS arm64)")
+	jobs := fl.Int("j", 1, "files to analyze at the same time (output stays in argument order)")
 	noCue := fl.Bool("no-cue", false, "skip auto cues")
 	noKey := fl.Bool("no-key", false, "skip key analysis")
 	noPhrase := fl.Bool("no-phrase", false, "skip phrase analysis")
@@ -33,8 +34,10 @@ func analyzeCmd(ctx context.Context, args []string) error {
 		PriorKey: *priorKey}
 	enc := json.NewEncoder(os.Stdout)
 	var failed int
-	for _, path := range fl.Args() {
-		r, err := analyze.File(ctx, path, o)
+	results := analyzeAll(ctx, fl.Args(), o, *jobs)
+	for i, path := range fl.Args() {
+		res := <-results[i]
+		r, err := res.r, res.err
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -54,6 +57,35 @@ func analyzeCmd(ctx context.Context, args []string) error {
 		return errReported
 	}
 	return nil
+}
+
+type analysis struct {
+	err error
+	r   *analyze.Result
+}
+
+func analyzeAll(ctx context.Context, paths []string, o analyze.Options, jobs int) []chan analysis {
+	results := make([]chan analysis, len(paths))
+	for i := range results {
+		results[i] = make(chan analysis, 1)
+	}
+	sem := make(chan struct{}, max(jobs, 1))
+	go func() {
+		for i, path := range paths {
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				results[i] <- analysis{err: ctx.Err()}
+				continue
+			}
+			go func() {
+				defer func() { <-sem }()
+				r, err := analyze.File(ctx, path, o)
+				results[i] <- analysis{err: err, r: r}
+			}()
+		}
+	}()
+	return results
 }
 
 func compareCmd(ctx context.Context, args []string) error {

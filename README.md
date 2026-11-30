@@ -46,6 +46,7 @@ The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 `analyze` flags:
 
 - `-backend go|rekordbox`: which backend runs the analysis (see below).
+- `-j N`: how many files to analyze at the same time (default 1). Output stays in argument order.
 - `-range N`: rekordbox's BPM range setting. 1 (the default) is 70-180, up to 10 = 128-255.
 - `-tags`: add the raw ANLZ tags `pqtz`, `pqt2` and `pssi`, base64-encoded.
 - `-no-key`, `-no-phrase`, `-no-cue`: skip those stages.
