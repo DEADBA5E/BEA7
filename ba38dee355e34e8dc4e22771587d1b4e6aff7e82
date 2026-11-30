@@ -1,0 +1,30 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "ba701e80b392039d9e64c6a510fc2cf828156888",
+  "cost_usd": 2.1037924,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 37,
+      "message": "`-share` always defaults to the local `~/Library/Pioneer/rekordbox/share`, even when `-db` points at another library's master.db. The tracks then come from one library and their ANLZ grids from another, so results show NO_ANLZ or false DIFFs. Default `-share` to `filepath.Join(filepath.Dir(*dbPath), \"share\")` so `-db` works as the commit message promises.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 143,
+      "message": "Some tracks have no CUE(Auto) rows in the DB, for example when they were analysed with auto cue turned off. For these, the four cues the pipeline always produces are reported as cue DIFF, which reads as an analysis mismatch. Report a separate state (e.g. NO_DB_CUES), or skip the cue score when the DB has no auto cues.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/masterdb/masterdb.go",
+      "line": 112,
+      "message": "Cue generations are grouped by sorting `created_at` as text and parsing it with one fixed layout. Rows with different UTC offsets (e.g. after a DST change or a move to another time zone) sort out of time order, so an older generation can be taken as the newest. A row in any other format makes the whole corpus run fail. Parse the timestamps and sort in Go, or skip rows that fail to parse instead of aborting.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The commit makes `deadbea7 corpus` read rekordbox's own master.db instead of guessing audio paths from file names. It decrypts the database (SQLCipher 4 plus committed WAL frames) into a temporary read-only copy, then scores grid, DB BPM, key, PSSI and the newest auto cues. Decryption and scoring look correct; one flag default makes `-db` inconsistent with the ANLZ files it reads.",
+  "tree": "ba38dee355e34e8dc4e22771587d1b4e6aff7e82",
+  "version": 1
+}
