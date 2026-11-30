@@ -1,0 +1,30 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "40fe5e8b35288b74c2e2c9cfb5c29d274b97cbee",
+  "cost_usd": 1.4930531000000002,
+  "findings": [
+    {
+      "file": "pipeline/backend.go",
+      "line": 47,
+      "message": "If assets.Open or Pack.ID fails, Info still reports the plain module version, which Cacheable accepts. Results would then be cached with no asset identity and reused for a different install, the exact case the ` assets \u003cid\u003e` suffix exists to prevent. Report a non-cacheable version (for example \"(devel) unidentified assets\") when the ID can't be computed.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 284,
+      "message": "Only a failed beat, phrase or cue stage cancels the run. When key, waveform or loudness fails, beats, phrase and cues still run to the end before the error comes back, wasting the most expensive model work. Cancel on any stage failure, or say in the docs why these three stages are exempt.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 201,
+      "message": "If the cache write fails (cache directory read-only, disk full), the whole analysis fails even though the stage result was computed correctly. A failed cache write should probably be ignored or logged, so that -cache never makes analysis fail where it would succeed without the cache.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The change adds pluggable gRPC backends, per-stage calls with mixed backends, and a stage cache whose keys no longer depend on the process. A failed beat, phrase or cue stage now cancels the others. The design and tests look sound: I found no blocking bugs, only three edge cases in how the cache and cancellation behave.",
+  "tree": "6cf00953fc8d754f3cc25b73847129cc5da69eb0",
+  "version": 1
+}
