@@ -1028,3 +1028,74 @@ github.com/DEADBA5E/DEADBEA7/internal/phrase
       75837571
       76160460
       79570927
+github.com/DEADBA5E/DEADBEA7/internal/rekordbox
+  TestConfig
+    cache
+      in-bundle
+      plain
+    env
+      all-off
+      default
+    hash
+      stable
+  TestMachO
+    patch
+      exact-fit
+      exec
+      main-first
+    reject
+      dylib
+      garbage
+      has-id
+      no-main
+      no-room
+    slice
+      fat-amd64
+      fat-arm64
+      garbage
+      thin
+    system
+      true
+  TestOutput
+    no-phrase
+      disabled
+    parse
+      full
+    reject
+      bad-num
+      bad-pssi
+      bad-us
+      no-beats
+      truncated
+  TestPSSI
+    reject
+      fourcc
+      short
+      truncated
+    roundtrip
+      empty
+      two
+  TestWired [slow]
+    options
+      230060979
+    track
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/internal/rekordbox/research
+  TestBuild [slow]
+    load
+      ba2h
