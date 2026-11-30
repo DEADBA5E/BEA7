@@ -4,9 +4,11 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
 	"github.com/cockroachdb/errors"
 )
@@ -23,6 +25,7 @@ type Options struct {
 	NoCue    bool
 	NoKey    bool
 	NoPhrase bool
+	NoWave   bool
 	PriorKey int
 }
 
@@ -56,10 +59,12 @@ type Result struct {
 	KeyName        string
 	LegacyBPM      int32
 	Length         int
+	Loudness       *loudness.Result
 	PSSI           []byte
 	PhraseState    int
 	SampleRate     int
 	Timings        Timings
+	Waveform       map[string][]byte
 }
 
 type output struct {
@@ -73,10 +78,27 @@ type output struct {
 	KeyName     string             `json:"key_name"`
 	LegacyBPM   int32              `json:"legacy_bpm"`
 	Length      int                `json:"length"`
+	Loudness    *loudnessOutput    `json:"loudness"`
 	PSSI        string             `json:"pssi"`
+	PWAV        string             `json:"pwav"`
+	PWV2        string             `json:"pwv2"`
+	PWV3        string             `json:"pwv3"`
+	PWV4        string             `json:"pwv4"`
+	PWV5        string             `json:"pwv5"`
+	PWV6        string             `json:"pwv6"`
+	PWV7        string             `json:"pwv7"`
+	PWVC        string             `json:"pwvc"`
 	PhraseState int                `json:"phrase_state"`
 	SR          int                `json:"sr"`
 	Time        map[string]float64 `json:"time"`
+}
+
+type loudnessOutput struct {
+	AutoGainDB string `json:"auto_gain_db"`
+	Gain       string `json:"gain"`
+	LUFS       string `json:"lufs"`
+	Peak       string `json:"peak"`
+	SamplePeak string `json:"sample_peak"`
 }
 
 func ParseOutput(b []byte) (*Result, error) {
@@ -109,6 +131,12 @@ func ParseOutput(b []byte) (*Result, error) {
 		SampleRate:     o.SR,
 		Timings:        timings(o.Time),
 	}
+	if r.Waveform, err = o.waveform(); err != nil {
+		return nil, err
+	}
+	if r.Loudness, err = o.Loudness.parse(); err != nil {
+		return nil, err
+	}
 	r.Beats = make([]grid.DetailedBeatInfo, len(o.Beats))
 	for i, b := range o.Beats {
 		if b[0] > 0xffff || b[1] > 0xffff || b[3] > 999 {
@@ -117,6 +145,40 @@ func ParseOutput(b []byte) (*Result, error) {
 		r.Beats[i] = grid.DetailedBeatInfo{BPM: uint16(b[1]), Frac: uint16(b[3]), Ms: b[2], Num: uint16(b[0])}
 	}
 	return r, nil
+}
+
+func (o *output) waveform() (map[string][]byte, error) {
+	w := map[string][]byte{}
+	for name, h := range map[string]string{"PWAV": o.PWAV, "PWV2": o.PWV2, "PWV3": o.PWV3, "PWV4": o.PWV4, "PWV5": o.PWV5,
+		"PWV6": o.PWV6, "PWV7": o.PWV7, "PWVC": o.PWVC} {
+		if h == "" {
+			continue
+		}
+		b, err := hex.DecodeString(h)
+		if err != nil {
+			return nil, errors.Wrapf(err, "rekordbox: %s is not hex", name)
+		}
+		w[name] = b
+	}
+	if len(w) == 0 {
+		return nil, nil
+	}
+	return w, nil
+}
+
+func (l *loudnessOutput) parse() (*loudness.Result, error) {
+	if l == nil {
+		return nil, nil
+	}
+	var v [5]float64
+	for i, s := range []string{l.AutoGainDB, l.Gain, l.LUFS, l.Peak, l.SamplePeak} {
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return nil, errors.Wrap(err, "rekordbox: loudness")
+		}
+		v[i] = f
+	}
+	return &loudness.Result{AutoGainDB: v[0], Gain: float32(v[1]), LUFS: v[2], Peak: float32(v[3]), SamplePeak: v[4]}, nil
 }
 
 func timings(t map[string]float64) Timings {
