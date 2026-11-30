@@ -18,13 +18,17 @@ Comment `CUE(Auto)`), the waveforms (ANLZ `PWAV`, `PWV2` in `.DAT`; `PWV3`, `PWV
 
 ## Backends
 
-`analyze.File` has two backends with one `analyze.Result`:
+`analyze.File` takes the result from a backend chosen by name (`18-backends.md`) and converts it
+into the one `analyze.Result`:
 
-- `go` (default): the pure-Go port, `pipeline` over the stage packages below. Runs on any
+- `go` (default): the pure-Go port, `pipeline` over the stage packages below, in-process. Runs on any
   platform; it reads rekordbox's model weights and tracker tables from a local install or an
-  exported asset pack (`assets`, `deadbea7 assets`).
+  exported asset pack (`assets`, `deadbea7 assets`). It also ships as the plugin
+  `deadbea7-backend-go`.
 - `rekordbox`: the installed app's own analysis code run headlessly (`rekordbox`,
-  `13-full-harness.md`), macOS arm64 only. It is the reference the `go` backend is tested against.
+  `13-full-harness.md`), macOS arm64 only, as the plugin `deadbea7-backend-rekordbox`. It is the
+  reference the `go` backend is tested against.
+- any other name: a third-party plugin `deadbea7-backend-<name>` speaking `contract/backend.proto`.
 
 `Result` holds what both backends can deliver identically: BPM×100, the beat grid (beat in bar,
 BPM×100, ms, µs), key code and name, phrase mood / end beat / (beat, kind) entries, auto cues, the
@@ -38,8 +42,8 @@ and waveform tag bytes. Two things are left out on purpose:
   analysis that rekordbox never stores, so the `rekordbox` backend cannot report them. The full
   per-phrase fields are in the `PSSI` tag bytes.
 
-`analyze.Compare` reports per field whether two results agree; `deadbea7 compare` runs both
-backends on files and prints it.
+`analyze.Compare` reports per field whether two results agree; `deadbea7 compare` runs two
+backends (`-a go -b rekordbox` by default) on files and prints it.
 
 ## Bundle facts
 
@@ -118,6 +122,7 @@ the range does not enter any earlier stage.
 | [15-waveform-mono.md](15-waveform-mono.md) | mono waveforms PWAV, PWV2, PWV3 | `waveform` |
 | [16-waveform-color.md](16-waveform-color.md) | colour and 3-band waveforms PWV4–PWV7, PWVC | `waveform` |
 | [17-loudness.md](17-loudness.md) | loudness, auto gain (libebur128) | `loudness` |
+| [18-backends.md](18-backends.md) | backend interface, plugin protocol, conformance | `backend`, `backend/plugin`, `backend/backendtest` |
 
 Supported input: MP3, FLAC and M4A/MP4 (AAC-LC and HE-AAC; AudioToolbox on macOS, FFmpeg on Linux).
 Files at 44.1 or 48 kHz are analyzed at their own rate; other rates are resampled by rekordbox's
@@ -170,8 +175,8 @@ is missing:
 | Data | How tests find it | Used by |
 |------|-------------------|---------|
 | rekordbox 7 install (weights, tracker tables) | `/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`; or an exported asset pack in `RB_ASSETS`, or a build with `-tags embedassets` | every whole-track test, `assets` |
-| rekordbox 7.2.20.0354 on macOS arm64 | as above | the `rekordbox` backend: `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `rekordbox`, `rekordbox/internal/research` |
-| Wired CD audio | `RB_WIRED` (a directory with the 16 MP3s); else `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`; else `os.UserCacheDir()/deadbea7/wired`, downloaded there from the Internet Archive (SHA-256 checked) only when a test needs it and the rekordbox assets are present, or `RB_WIRED_DOWNLOAD=1` | `analyze`, `pipeline`, `audio/mpg123`, `rekordbox` |
+| rekordbox 7.2.20.0354 on macOS arm64 | as above | the `rekordbox` backend (built as a plugin into `.cache/plugins`): `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `backend/backendtest`, `rekordbox`, `rekordbox/internal/research` |
+| Wired CD audio | `RB_WIRED` (a directory with the 16 MP3s); else `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`; else `os.UserCacheDir()/deadbea7/wired`, downloaded there from the Internet Archive (SHA-256 checked) only when a test needs it and the rekordbox assets are present, or `RB_WIRED_DOWNLOAD=1` | `analyze`, `backend/backendtest`, `pipeline`, `audio/mpg123`, `rekordbox` |
 | collection FLACs | found by size and SHA-256 under `RB_COLLECTION` (default `~/Music`) | `analyze` and `pipeline` `TestCollection` |
 | proof-of-concept stage dumps | `RB_STAGES`, else `.cache/stages` (a symlink to DEADBEA7-v0's `.cache`, gitignored) | deep per-stage comparisons in `audio/pcm`, `beat/*`, `key`, `phrase`, `cue`, `cue/model`, and the dump cross-check in `pipeline` |
 | other proof-of-concept recordings | `RB_BIA_CASES`/`RB_BIA_UNITS` (`.cache/ba2bia*`), `RB_FOCUS_CASES` (`.cache/focus_cases`), `RB_KEY_COLLECTION`, `RB_CUE_COLLECTION`, `RB_SRC_TABLES` | exhaustive legacy-BPM, Focus, key, cue and resampler case sets |

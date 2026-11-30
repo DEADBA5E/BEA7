@@ -11,6 +11,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/DEADBA5E/DEADBEA7/backend/plugin/pb"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
 )
 
@@ -22,6 +23,7 @@ func main() {
 	}
 	os.Stdout.Write(txtar.Format(&txtar.Archive{Files: []txtar.File{
 		{Data: append(schema, '\n'), Name: "analyze.schema.json"},
+		{Data: pb.Proto, Name: "backend.proto"},
 		{Data: []byte(expectations()), Name: "golden.txt"},
 	}}))
 }

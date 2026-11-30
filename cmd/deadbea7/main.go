@@ -8,11 +8,14 @@ import (
 	"os/signal"
 
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/analyze"
 )
 
 const usage = `usage:
   deadbea7 analyze [-backend go|rekordbox] [-j N] [-range N] [-tags] [-waveform] [-no-key] [-no-phrase] [-no-cue] [-no-loudness] [-prior-key K] FILE...
-  deadbea7 compare [-range N] FILE...
+  deadbea7 compare [-a go] [-b rekordbox] [-range N] FILE...
+  deadbea7 backends
   deadbea7 corpus [-db master.db] [-share DIR] [-n N] [-seed S]
   deadbea7 assets [-app rekordbox.app] [-out DIR]`
 
@@ -22,6 +25,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	err := run(ctx, os.Args[1:])
 	stop()
+	if cerr := analyze.Close(); err == nil {
+		err = cerr
+	}
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
@@ -40,6 +46,8 @@ func run(ctx context.Context, args []string) error {
 	switch args[0] {
 	case "analyze":
 		return analyzeCmd(ctx, args[1:])
+	case "backends":
+		return backendsCmd(ctx, args[1:])
 	case "assets":
 		return assetsCmd(args[1:])
 	case "compare":

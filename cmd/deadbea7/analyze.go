@@ -16,7 +16,7 @@ import (
 
 func analyzeCmd(ctx context.Context, args []string) error {
 	fl := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	backend := fl.String("backend", string(analyze.Go), "go (pure Go) or rekordbox (the installed app's own code, macOS arm64)")
+	backend := fl.String("backend", string(analyze.Go), "go (pure Go, built in), rekordbox (the installed app's own code, macOS arm64) or any installed deadbea7-backend-NAME plugin")
 	jobs := fl.Int("j", 1, "files to analyze at the same time (output stays in argument order)")
 	noCue := fl.Bool("no-cue", false, "skip auto cues")
 	noKey := fl.Bool("no-key", false, "skip key analysis")
@@ -92,6 +92,8 @@ func analyzeAll(ctx context.Context, paths []string, o analyze.Options, jobs int
 
 func compareCmd(ctx context.Context, args []string) error {
 	fl := flag.NewFlagSet("compare", flag.ContinueOnError)
+	a := fl.String("a", string(analyze.Go), "first backend")
+	b := fl.String("b", string(analyze.Rekordbox), "second backend")
 	rng := fl.Int("range", 1, "BPM range index")
 	if err := fl.Parse(args); err != nil {
 		return err
@@ -104,9 +106,9 @@ func compareCmd(ctx context.Context, args []string) error {
 	for _, path := range fl.Args() {
 		var rs [2]*analyze.Result
 		var err error
-		for i, b := range []analyze.Backend{analyze.Go, analyze.Rekordbox} {
-			if rs[i], err = analyze.File(ctx, path, analyze.Options{BPMRange: *rng, Backend: b}); err != nil {
-				err = errors.Wrapf(err, "%s backend", b)
+		for i, be := range []analyze.Backend{analyze.Backend(*a), analyze.Backend(*b)} {
+			if rs[i], err = analyze.File(ctx, path, analyze.Options{BPMRange: *rng, Backend: be}); err != nil {
+				err = errors.Wrapf(err, "%s backend", be)
 				break
 			}
 		}
@@ -130,7 +132,7 @@ func compareCmd(ctx context.Context, args []string) error {
 		}
 		if len(bad) > 0 {
 			differ++
-			fmt.Fprintf(os.Stderr, "deadbea7: %s: go and rekordbox differ in %s\n", path, strings.Join(bad, ", "))
+			fmt.Fprintf(os.Stderr, "deadbea7: %s: %s and %s differ in %s\n", path, *a, *b, strings.Join(bad, ", "))
 		}
 	}
 	if differ > 0 {

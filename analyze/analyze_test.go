@@ -16,6 +16,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/assets"
+	"github.com/DEADBA5E/DEADBEA7/backend/backendtest"
 	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
 	"github.com/DEADBA5E/DEADBEA7/rekordbox"
@@ -145,6 +146,13 @@ func needRekordbox(t *testing.T) {
 	} else if err != nil {
 		t.Fatal(err)
 	}
+	backendtest.Plugins(t)
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	analyze.Close()
+	os.Exit(code)
 }
 
 func checkGolden(t *testing.T, r *analyze.Result, g golden.Track) {
