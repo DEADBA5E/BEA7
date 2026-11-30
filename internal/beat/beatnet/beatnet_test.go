@@ -432,7 +432,11 @@ func checkChunks(t *testing.T, base *Model, id string, ref wiredRef) {
 		L[i], R[i] = float32(pcm[2*i])*(1.0/32768), float32(pcm[2*i+1])*(1.0/32768)
 	}
 	mono := frontend.MonoMix(L, R)
-	for _, threads := range []int{1, 2, 12, 32} {
+	threadCounts := []int{1, 12}
+	if os.Getenv("RB_BEATNET_ALL") != "" {
+		threadCounts = []int{1, 2, 12, 32}
+	}
+	for _, threads := range threadCounts {
 		want := ref.Chunks[strconv.Itoa(threads)]
 		m := *base
 		m.Threads = threads

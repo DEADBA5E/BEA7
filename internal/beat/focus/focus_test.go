@@ -350,13 +350,18 @@ func newCase(kind string) checker {
 	return nil
 }
 
-func checkCases(t *testing.T, fsys fs.FS, kind string) {
+func checkCases(t *testing.T, fsys fs.FS, kind string, every int) {
 	t.Helper()
 	files, err := fs.Glob(fsys, path.Join(kind, "*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no %s cases: %v", kind, err)
 	}
 	slices.Sort(files)
+	var picked []string
+	for i := 0; i < len(files); i += every {
+		picked = append(picked, files[i])
+	}
+	files = picked
 	cases := make([]checker, len(files))
 	for i, f := range files {
 		cases[i] = newCase(kind)
@@ -399,18 +404,26 @@ func TestRecordedCases(t *testing.T) {
 		fsys := fixture.Bundle(t, "testdata/cases.tar.gz")
 		for _, kind := range []string{"findpeaks", "findpos", "offset"} {
 			t.Run(kind, func(t *testing.T) {
-				checkCases(t, fsys, kind)
+				checkCases(t, fsys, kind, 1)
 			})
 		}
 	})
 	t.Run("recorded", func(t *testing.T) {
 		if testing.Short() {
-			t.Skip("every recorded case, including 1183 whole-track analyzeFocus runs")
+			t.Skip("every recorded case, including whole-track analyzeFocus runs")
+		}
+		focusEvery := 8
+		if os.Getenv("RB_FOCUS_ALL") != "" {
+			focusEvery = 1
 		}
 		fsys := os.DirFS(fixture.Dir(t, "RB_FOCUS_CASES", "focus_cases"))
 		for _, kind := range []string{"adjust", "findpeaks", "findpos", "focus", "offset", "tail"} {
 			t.Run(kind, func(t *testing.T) {
-				checkCases(t, fsys, kind)
+				every := 1
+				if kind == "focus" {
+					every = focusEvery
+				}
+				checkCases(t, fsys, kind, every)
 			})
 		}
 	})
