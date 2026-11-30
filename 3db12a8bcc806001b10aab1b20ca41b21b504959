@@ -1,0 +1,36 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "f0c25c89b623dbdad4166c8c3a59e420eb472326",
+  "cost_usd": 1.6172206,
+  "findings": [
+    {
+      "file": "backend/plugin/find.go",
+      "line": 19,
+      "message": "dirs() searches $PATH entry by entry itself, which skips the ErrDot protection in exec.LookPath. A relative entry such as \".\" makes Find run ./deadbea7-backend-rekordbox from the current directory, and `deadbea7 backends` would start every match it finds there. Skip relative PATH entries (filepath.IsAbs) the way os/exec does.",
+      "severity": "advice"
+    },
+    {
+      "file": "analyze/analyze.go",
+      "line": 167,
+      "message": "Open keeps each plugin client for the life of the process and never checks whether its process is still running. If a plugin crashes or is killed, every later analyze.File call to that backend fails until the program restarts, which matters for library users with long-running processes. Drop the cached client when it has exited (goplugin.Client.Exited) and start a new one.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 200,
+      "message": "With a cache, the file is first hashed inside whichever stage goroutine runs first, so an unreadable track is reported as \"waveform: …\", \"loudness: …\" or \"beats: …\" depending on timing. The commit message says such a track reports the stage, but which stage is reported changes from run to run. Hash the file once in Analyze before the stages start, and report the failure as decode or with no stage name.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 136,
+      "message": "`-cache` and `-stage` always write the whole decoded track to a temp file, even when the decoder and every stage run in-process on the go backend, which already holds the samples in memory. For a two-hour mix that is several GB written to $TMPDIR per track, and N times that with -j N. Consider skipping the file when the decoder and all stage backends are the same in-process backend.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds pluggable analysis backends: a go-plugin/gRPC protocol, per-stage calls, composition over a shared PCM file, and a stage cache. In this commit, deadline reporting, parallel plugin builds and cache error handling are fixed. The core logic looks correct and well tested; the remaining issues are about robustness and resource use, and none of them blocks the change.",
+  "tree": "3db12a8bcc806001b10aab1b20ca41b21b504959",
+  "version": 1
+}
