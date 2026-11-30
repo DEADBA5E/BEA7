@@ -55,8 +55,9 @@ program, then `$PATH`. Names containing a path separator are rejected. `deadbea7
 - The host starts a plugin on first use and keeps it for the life of the host process. Calls are
   concurrent: gRPC multiplexes them over one connection, and `deadbea7 analyze -j N` sends N at once.
   A plugin that can't analyze concurrently must serialize internally.
-- The plugin exits when the host kills it (`Close`), and on its own within a second of its parent
-  process dying (`plugin.Serve` polls the parent pid).
+- The plugin exits when the host kills it (`Close`). On Unix it also exits on its own within a
+  second of its parent process dying (`plugin.Serve` polls the parent pid, which changes when the
+  parent dies); on Windows the parent pid never changes, so an orphaned plugin there keeps running.
 
 **Handshake**: go-plugin's. The host sets `DEADBEA7_BACKEND=a6f1e5c2-deadbea7-backend` in the
 plugin's environment, and the plugin prints `1|1|unix|<socket path>|grpc` on stdout once it's

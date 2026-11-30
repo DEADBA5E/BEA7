@@ -146,9 +146,14 @@ func (c *client) Close() error {
 	return nil
 }
 
+// ! The plugin enforces the call's deadline too and can end the stream a moment before the host's
+// ! own timer fires, so a passed deadline is reported as such whatever the stream said.
 func (c *client) fromStatus(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if d, ok := ctx.Deadline(); ok && !time.Now().Before(d) {
+		return context.DeadlineExceeded
 	}
 	if s, ok := status.FromError(err); ok {
 		return errors.Newf("%s: %s", c.path, s.Message())

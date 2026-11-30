@@ -199,7 +199,7 @@ func runStage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, er
 	b := run.c.backend(s)
 	key, err := run.cacheKey(b, s, inputs)
 	if err != nil {
-		return zero, errors.Wrap(err, "cache key")
+		return zero, errors.Wrap(err, s.String())
 	}
 	var hit struct{ V T }
 	if key != "" && run.c.cache.get(key, &hit) {
@@ -246,7 +246,7 @@ func (run *composedRun) cacheKey(b Backend, s Stage, inputs []any) (string, erro
 	}
 	file, err := run.fileHash()
 	if err != nil {
-		return "", errors.Wrap(err, "backend: cache key")
+		return "", errors.Wrap(err, "hash the audio for the stage cache")
 	}
 	h := sha256.New()
 	for _, v := range append([]any{cacheFormat, file, d.Name, d.Version, i.Name, i.Version, s.String()}, inputs...) {
