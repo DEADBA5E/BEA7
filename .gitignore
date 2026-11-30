@@ -1,2 +1,5 @@
 /.god/
 /bin/
+/internal/assets/files/*
+!/internal/assets/files/README.md
+/.cache/
