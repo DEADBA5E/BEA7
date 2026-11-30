@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -22,6 +23,9 @@ func main() {
 	err := run(ctx, os.Args[1:])
 	stop()
 	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
 		if !errors.Is(err, errReported) {
 			fmt.Fprintln(os.Stderr, "deadbea7:", err)
 		}

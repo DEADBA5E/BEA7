@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/cockroachdb/errors"
 )
 
 func analyzeCmd(ctx context.Context, args []string) error {
@@ -24,6 +25,9 @@ func analyzeCmd(ctx context.Context, args []string) error {
 	tags := fl.Bool("tags", false, "include the base64 ANLZ tags (PQTZ, PQT2, PSSI)")
 	if err := fl.Parse(args); err != nil {
 		return err
+	}
+	if fl.NArg() == 0 {
+		return errors.New(usage)
 	}
 	o := analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*backend), NoCue: *noCue, NoKey: *noKey, NoPhrase: *noPhrase,
 		PriorKey: *priorKey}
@@ -58,6 +62,9 @@ func compareCmd(ctx context.Context, args []string) error {
 	if err := fl.Parse(args); err != nil {
 		return err
 	}
+	if fl.NArg() == 0 {
+		return errors.New(usage)
+	}
 	enc := json.NewEncoder(os.Stdout)
 	var differ int
 	for _, path := range fl.Args() {
@@ -65,6 +72,7 @@ func compareCmd(ctx context.Context, args []string) error {
 		var err error
 		for i, b := range []analyze.Backend{analyze.Go, analyze.Rekordbox} {
 			if rs[i], err = analyze.File(ctx, path, analyze.Options{BPMRange: *rng, Backend: b}); err != nil {
+				err = errors.Wrapf(err, "%s backend", b)
 				break
 			}
 		}
