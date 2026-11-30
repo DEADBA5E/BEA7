@@ -72,8 +72,8 @@ github.com/DEADBA5E/DEADBEA7/internal/anlz
       overrun
       short
     tags
-      ascii
-      unicode
+      duplicate
+      later
 github.com/DEADBA5E/DEADBEA7/internal/assets
   TestPack
     app-paths
@@ -1431,6 +1431,22 @@ github.com/DEADBA5E/DEADBEA7/internal/key
       75837571
       76160460
       79570927
+github.com/DEADBA5E/DEADBEA7/internal/masterdb
+  TestDecrypt [slow]
+    pages
+      committed
+      no-wal
+      old-salt
+      uncommitted
+    reject
+      key
+      tampered
+  TestLocal [slow]
+    open
+  TestTracks
+    rows
+      newest-generation
+      no-cues
 github.com/DEADBA5E/DEADBEA7/internal/phrase
   TestAnalyze
     errors

@@ -32,7 +32,7 @@ deadbea7 assets -out assets                  # export the weights and tables fro
 
 `beats` are `[beat in bar, BPM×100, ms, µs]`. `cues` are the auto cues' `djmdCue` fields; the others are the same for every auto cue (`OutMsec` -1, `Color` 255, `ColorTableIndex` 0, `Comment` `CUE(Auto)`), so they are left out.
 
-`compare` exits non-zero when the backends disagree. `corpus` walks rekordbox's analysis files (`~/Library/Pioneer/rekordbox/share/PIONEER/USBANLZ`, `-share`), finds each track's audio by its file name under `-music` (default `~/Music`; ANLZ files only record the name, and the full path is in the encrypted database, so tracks whose name isn't unique are skipped) and scores the `go` backend's grid (exact, exact under another BPM range, or different) and phrase against them, as TSV. Key and cues live only in rekordbox's encrypted database, so `corpus` does not score them.
+`compare` exits non-zero when the backends disagree. `corpus` reads your rekordbox library (`~/Library/Pioneer/rekordbox/master.db`, `-db`; it decrypts the database, read-only, into a temporary copy with the key every rekordbox install shares) and scores the `go` backend against every analyzed track whose audio is on disk, as TSV: the grid and DB BPM (exact, exact under another BPM range, or different) and, where the grid is exact, the key, the PSSI phrase tag and the newest generation of auto cues.
 
 From Go:
 

@@ -12,7 +12,7 @@ import (
 const usage = `usage:
   deadbea7 analyze [-backend go|rekordbox] [-range N] [-tags] [-no-key] [-no-phrase] [-no-cue] [-prior-key K] FILE...
   deadbea7 compare [-range N] FILE...
-  deadbea7 corpus [-share DIR] [-music DIR] [-n N] [-seed S]
+  deadbea7 corpus [-db master.db] [-share DIR] [-n N] [-seed S]
   deadbea7 assets [-app rekordbox.app] [-out DIR]`
 
 var errReported = errors.New("errors reported per file")

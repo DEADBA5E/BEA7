@@ -5,42 +5,60 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io/fs"
-	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/DEADBA5E/DEADBEA7/internal/anlz"
 	"github.com/DEADBA5E/DEADBEA7/internal/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
+	"github.com/DEADBA5E/DEADBEA7/internal/key"
+	"github.com/DEADBA5E/DEADBEA7/internal/masterdb"
 	"github.com/DEADBA5E/DEADBEA7/internal/pipeline"
 )
 
-type corpusTrack struct {
-	audio string
-	dat   string
-	ext   *anlz.File
-	pqtz  []byte
+type score struct {
+	bpm    int32
+	cues   string
+	grid   string
+	key    string
+	phrase string
 }
 
 func corpusCmd(ctx context.Context, args []string) error {
 	home, _ := os.UserHomeDir()
 	fl := flag.NewFlagSet("corpus", flag.ContinueOnError)
+	dbPath := fl.String("db", filepath.Join(home, masterdb.DefaultPath), "rekordbox's master.db")
 	n := fl.Int("n", 0, "random sample size (0 = all)")
 	seed := fl.Uint64("seed", 7, "sample seed")
-	share := fl.String("share", filepath.Join(home, "Library/Pioneer/rekordbox/share"), "rekordbox share directory (holds PIONEER/USBANLZ)")
-	music := fl.String("music", filepath.Join(home, "Music"), "folder holding the collection's audio files")
+	share := fl.String("share", "", "rekordbox share directory holding the ANLZ files (default: share next to -db)")
 	if err := fl.Parse(args); err != nil {
 		return err
 	}
-	tracks, skipped, err := corpusTracks(filepath.Join(*share, "PIONEER", "USBANLZ"), *music)
+	if *share == "" {
+		*share = filepath.Join(filepath.Dir(*dbPath), "share")
+	}
+	lib, err := masterdb.Open(*dbPath)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "deadbea7: %d analyses matched to audio in %s, %d skipped (audio not found or file name not unique)\n", len(tracks), *music, skipped)
+	all, err := lib.Tracks()
+	if cerr := lib.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	var tracks []masterdb.Track
+	for _, t := range all {
+		if _, err := os.Stat(t.Path); err == nil && t.AnalysisPath != "" {
+			tracks = append(tracks, t)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "deadbea7: %d of %d tracks in %s have audio and an analysis\n", len(tracks), len(all), *dbPath)
 	if *n > 0 && *n < len(tracks) {
 		rand.New(rand.NewPCG(*seed, 0)).Shuffle(len(tracks), func(i, j int) { tracks[i], tracks[j] = tracks[j], tracks[i] })
 		tracks = tracks[:*n]
@@ -50,107 +68,95 @@ func corpusCmd(ctx context.Context, args []string) error {
 		return err
 	}
 	counts := map[string]int{}
-	fmt.Println("anlz\tgrid\tphrase\tbpm\tsecs\tpath")
+	fmt.Println("id\tgrid\tkey\tphrase\tcues\tbpm\tdb_bpm\tsecs\tpath")
 	for _, t := range tracks {
 		t0 := time.Now()
-		gridStatus, phraseStatus, bpm := scoreTrack(ctx, e, t)
+		s := scoreTrack(ctx, e, filepath.Join(*share, filepath.FromSlash(strings.TrimPrefix(t.AnalysisPath, "/"))), t)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		counts["grid "+gridStatus]++
-		counts["phrase "+phraseStatus]++
-		rel, _ := filepath.Rel(*share, filepath.Dir(t.dat))
-		fmt.Printf("%s\t%s\t%s\t%.2f\t%.1f\t%s\n", rel, gridStatus, phraseStatus, float64(bpm)/100, time.Since(t0).Seconds(), t.audio)
+		for k, v := range map[string]string{"cues": s.cues, "grid": s.grid, "key": s.key, "phrase": s.phrase} {
+			counts[k+" "+v]++
+		}
+		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\n", t.ID, s.grid, s.key, s.phrase, s.cues, float64(s.bpm)/100,
+			float64(t.BPM)/100, time.Since(t0).Seconds(), t.Path)
 	}
 	fmt.Fprintf(os.Stderr, "deadbea7: %d tracks: %v\n", len(tracks), counts)
 	return nil
 }
 
-// ! Local ANLZ files record only "?/<file name>" in PPTH (the full path is in rekordbox's encrypted
-// ! database), so an analysis is matched to the one audio file of that name under the music folder.
-func corpusTracks(root, music string) (tracks []corpusTrack, skipped int, err error) {
-	audio := map[string][]string{}
-	if err := filepath.WalkDir(music, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			audio[d.Name()] = append(audio[d.Name()], p)
-		}
-		return nil
-	}); err != nil {
-		return nil, 0, err
-	}
-	byName := map[string][]corpusTrack{}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.Name() != "ANLZ0000.DAT" {
-			return err
-		}
-		f, err := anlz.Read(p)
-		if err != nil {
-			skipped++
-			return nil
-		}
-		name, err := f.Path()
-		if err != nil {
-			skipped++
-			return nil
-		}
-		t := corpusTrack{dat: p}
-		t.pqtz, _ = f.Tag("PQTZ")
-		t.ext, _ = anlz.Read(filepath.Join(filepath.Dir(p), "ANLZ0000.EXT"))
-		name = filepath.Base(name)
-		byName[name] = append(byName[name], t)
-		return nil
-	})
-	for _, name := range slices.Sorted(maps.Keys(byName)) {
-		ts := byName[name]
-		if len(ts) != 1 || len(audio[name]) != 1 {
-			skipped += len(ts)
-			continue
-		}
-		ts[0].audio = audio[name][0]
-		tracks = append(tracks, ts[0])
-	}
-	return tracks, skipped, err
-}
-
-// ! The share directory may hold grids from older analyses under other BPM range settings, so a
-// ! grid that matches only under another range is reported as EXACT_RANGE<n>.
-func scoreTrack(ctx context.Context, e *pipeline.Engine, t corpusTrack) (gridStatus, phraseStatus string, bpm int32) {
-	if t.pqtz == nil {
-		return "NO_ANLZ", "NO_ANLZ", 0
-	}
-	r, err := e.File(ctx, t.audio, pipeline.Options{NoCue: true, NoKey: true})
+// ! The collection may hold grids from older analyses under other BPM range settings, so a grid
+// ! that matches only under another range is reported as EXACT_RANGE<n>; the key, phrase and cues
+// ! are only scored when the grid is exact under the default range, since they depend on it.
+func scoreTrack(ctx context.Context, e *pipeline.Engine, dat string, t masterdb.Track) score {
+	s := score{cues: "-", key: "-", phrase: "-"}
+	f, err := anlz.Read(dat)
 	if err != nil {
-		return "ERROR", "ERROR", 0
+		s.grid = "NO_ANLZ"
+		return s
 	}
-	gridStatus, bpm = "DIFF", r.BPM
-	if bytes.Equal(grid.PQTZTag(r.Beats), t.pqtz) {
-		gridStatus = "EXACT"
+	pqtz, err := f.Tag("PQTZ")
+	if err != nil {
+		s.grid = "NO_ANLZ"
+		return s
+	}
+	r, err := e.File(ctx, t.Path, pipeline.Options{})
+	if err != nil {
+		s.grid = "ERROR"
+		fmt.Fprintf(os.Stderr, "deadbea7: %s: %v\n", t.Path, err)
+		return s
+	}
+	s.grid, s.bpm = "DIFF", r.BPM
+	if bytes.Equal(grid.PQTZTag(r.Beats), pqtz) && r.BPM == t.BPM {
+		s.grid = "EXACT"
 	} else {
 		for rng := 2; rng < len(grid.BPMRangeList); rng++ {
-			if beats, b := r.Stages.Grid(rng); bytes.Equal(grid.PQTZTag(beats), t.pqtz) {
-				gridStatus, bpm = fmt.Sprintf("EXACT_RANGE%d", rng), b
-				rr, err := e.File(ctx, t.audio, pipeline.Options{BPMRange: rng, NoCue: true, NoKey: true})
-				if err != nil {
-					return gridStatus, "ERROR", bpm
-				}
-				r = rr
+			if beats, b := r.Stages.Grid(rng); bytes.Equal(grid.PQTZTag(beats), pqtz) && b == t.BPM {
+				s.grid, s.bpm = fmt.Sprintf("EXACT_RANGE%d", rng), b
 				break
 			}
 		}
 	}
-	var want []byte
-	if t.ext != nil {
-		want, _ = t.ext.Tag("PSSI")
+	if s.grid != "EXACT" {
+		return s
+	}
+	s.key = match(r.Key != nil && key.Name(r.Key.Key) == t.Key)
+	if ext, err := anlz.Read(strings.TrimSuffix(dat, ".DAT") + ".EXT"); err == nil {
+		want, _ := ext.Tag("PSSI")
+		switch {
+		case want == nil && r.Phrase == nil:
+			s.phrase = "NONE"
+		case want != nil && r.Phrase != nil:
+			s.phrase = match(bytes.Equal(golden.MaskPSSI(r.Phrase.PSSI()), golden.MaskPSSI(want)))
+		default:
+			s.phrase = "DIFF"
+		}
+	}
+	var got []masterdb.Cue
+	if r.Cue != nil {
+		for _, c := range r.Cue.Rows {
+			got = append(got, masterdb.Cue{InFrame: c.InFrame, InMpegAbs: c.InMpegAbs, InMpegFrame: c.InMpegFrame, InMsec: c.InMsec})
+		}
+	}
+	want := make([]masterdb.Cue, len(t.Cues))
+	for i, c := range t.Cues {
+		c.Kind = 0
+		want[i] = c
 	}
 	switch {
-	case want == nil && r.Phrase == nil:
-		phraseStatus = "NONE"
-	case want == nil:
-		phraseStatus = "NO_ANLZ"
-	case r.Phrase != nil && slices.Equal(golden.MaskPSSI(r.Phrase.PSSI()), golden.MaskPSSI(want)):
-		phraseStatus = "EXACT"
+	case len(want) == 0 && len(got) == 0:
+		s.cues = "NONE"
+	case len(want) == 0:
+		s.cues = "NO_DB_CUES"
 	default:
-		phraseStatus = "DIFF"
+		s.cues = match(slices.Equal(got, want))
 	}
-	return gridStatus, phraseStatus, bpm
+	return s
+}
+
+func match(ok bool) string {
+	if ok {
+		return "EXACT"
+	}
+	return "DIFF"
 }

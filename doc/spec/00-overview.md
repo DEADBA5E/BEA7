@@ -137,6 +137,12 @@ reader-side converter to 48 kHz (multiples of 8000) or 44.1 kHz (`resample.Decod
   compared the same values with the app's own (the proof of concept's stage dumps), so they let any
   machine locate a divergence by stage without those dumps.
 
+`deadbea7 corpus` scores a whole rekordbox library the same way: `internal/masterdb` decrypts
+`master.db` (SQLCipher 4 defaults: PBKDF2-HMAC-SHA512 with 256000 rounds, AES-256-CBC pages with an
+HMAC-SHA512 in the 80 reserved bytes, under the passphrase every installation shares; committed WAL
+frames are applied) and reads each track's path, DB BPM, key and auto cues; the grid and PSSI come
+from the track's ANLZ files under `share/`.
+
 `go run ./cmd/contract` prints the output JSON schema and these expectations into `contract/`, so a
 change to either needs a human approval.
 

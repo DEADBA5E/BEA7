@@ -3,7 +3,6 @@ package anlz
 import (
 	"encoding/binary"
 	"os"
-	"unicode/utf16"
 
 	"github.com/cockroachdb/errors"
 )
@@ -51,26 +50,4 @@ func (f *File) Tag(name string) ([]byte, error) {
 		return t, nil
 	}
 	return nil, errors.Wrap(ErrNoTag, name)
-}
-
-func (f *File) Path() (string, error) {
-	t, err := f.Tag("PPTH")
-	if err != nil {
-		return "", err
-	}
-	be := binary.BigEndian
-	h := int(be.Uint32(t[4:]))
-	if h < 16 || h > len(t) {
-		return "", errors.New("anlz: PPTH header out of range")
-	}
-	n := min(int(be.Uint32(t[12:])), len(t)-h) / 2
-	u := make([]uint16, 0, n)
-	for i := range n {
-		c := be.Uint16(t[h+2*i:])
-		if c == 0 {
-			break
-		}
-		u = append(u, c)
-	}
-	return string(utf16.Decode(u)), nil
 }
