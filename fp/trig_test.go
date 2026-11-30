@@ -1,4 +1,4 @@
-package waveform
+package fp
 
 import (
 	"crypto/sha256"
@@ -9,7 +9,7 @@ import (
 )
 
 // ! Expected bits and the digest were produced by Apple libsystem_m (macOS 26, arm64).
-func TestLibm(t *testing.T) {
+func TestTrig(t *testing.T) {
 	t.Run("cos", func(t *testing.T) {
 		for _, tc := range []struct {
 			name string
@@ -25,7 +25,7 @@ func TestLibm(t *testing.T) {
 			{name: "pi", want: 0xbff0000000000000, x: 0x400921fb54442d18},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				if got := math.Float64bits(libmCos(f64(tc.x))); got != tc.want {
+				if got := math.Float64bits(Cos(f64(tc.x))); got != tc.want {
 					t.Errorf("cos(%x) = %x, want %x", tc.x, got, tc.want)
 				}
 			})
@@ -40,11 +40,11 @@ func TestLibm(t *testing.T) {
 				step := f64(0x3f1921fb54442d18)
 				var b [8]byte
 				for u := uint32(0); u <= 0x47000000; u += 4093 {
-					binary.LittleEndian.PutUint64(b[:], math.Float64bits(libmCos(float64(float64(math.Float32frombits(u))*step))))
+					binary.LittleEndian.PutUint64(b[:], math.Float64bits(Cos(float64(float64(math.Float32frombits(u))*step))))
 					h.Write(b[:])
 				}
 				for v := range 32768 {
-					binary.LittleEndian.PutUint64(b[:], math.Float64bits(libmCos(float64(float64(v)*step))))
+					binary.LittleEndian.PutUint64(b[:], math.Float64bits(Cos(float64(float64(v)*step))))
 					h.Write(b[:])
 				}
 				if got := hex.EncodeToString(h.Sum(nil)); got != tc.want {
@@ -65,7 +65,7 @@ func TestLibm(t *testing.T) {
 			{cos: 0xbfead19e2535aa95, name: "9000-22050", sin: 0x3fe175059bf0d427, sr: 22050},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				s, c := libmSincos(float64(float64(1/float64(tc.sr)) * filterSpecs[17].omega))
+				s, c := Sincos(float64(float64(1/float64(tc.sr)) * f64(0x40eb9c955e53e68b)))
 				if math.Float64bits(s) != tc.sin || math.Float64bits(c) != tc.cos {
 					t.Errorf("sincos = %x %x, want %x %x", math.Float64bits(s), math.Float64bits(c), tc.sin, tc.cos)
 				}

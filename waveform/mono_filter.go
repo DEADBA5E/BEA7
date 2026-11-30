@@ -48,7 +48,7 @@ func (c cascade) absRun4(in, out []float32) {
 
 // ! createLowPathFilter @101146950
 func lowPass(fc, fs, q float64) iirStage {
-	s, c := uba.AppleSincos(uba.Omega(fc, fs))
+	s, c := fp.Sincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	b0 := fp.Fmsub(c, 0.5, 0.5)
 	inv := 1.0 / (alpha + 1.0)
@@ -58,7 +58,7 @@ func lowPass(fc, fs, q float64) iirStage {
 
 // ! createHiPathFilter @101146844
 func highPass(fc, fs, q float64) iirStage {
-	s, c := uba.AppleSincos(uba.Omega(fc, fs))
+	s, c := fp.Sincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	h := fp.FMA(c, 0.5, 0.5)
 	inv := 1.0 / (alpha + 1.0)
@@ -68,7 +68,7 @@ func highPass(fc, fs, q float64) iirStage {
 
 // ! createBandPathFilterQ @101146d28
 func bandPassQ(fc, fs, q float64) iirStage {
-	s, c := uba.AppleSincos(uba.Omega(fc, fs))
+	s, c := fp.Sincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	inv := 1.0 / (alpha + 1.0)
 	return iirStage{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),

@@ -259,6 +259,16 @@ exact on its other runs). **The mitigation is partial: decode on an otherwise id
 re-run and compare, when exactness matters.** The app's own analyses run in parallel, so
 the app may occasionally have produced the second variant too [A].
 
+Re-measured on the M4 Pro (2026-11-30, HE-AAC 110633200, 10 decodes per process): the variant is
+fixed per process (all decodes in a process agree, so the choice happens on the process's first
+AAC decode or earlier); idle processes gave the first variant every time, on performance or
+efficiency cores; with 14 busy-loop processes, 1 of 6 and then 4 of 6 concurrent decoding processes
+gave the second. Started with `taskpolicy -b` (background clamp from launch, efficiency cores only)
+under the same load, 6 of 6 gave the first variant. Applying the load only while the processes
+start, or only while they decode, gave the first variant 6/6 each, so the trigger is not yet
+isolated. Setting `kAudioConverterCodecQuality` to max hung under load and was not pursued.
+**For exact batch runs of AAC files under load, start the process with `taskpolicy -b`** [E].
+
 ## 9. Linux / non-Apple decoders
 
 The app only ever decodes the AAC-LC core (§3), so any substitute must skip SBR and PS.

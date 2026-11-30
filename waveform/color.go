@@ -71,7 +71,7 @@ var filterSpecs = [18]filterSpec{
 }
 
 func design(s filterSpec, sr int) biquad {
-	sin, cos := libmSincos(float64(float64(1/float64(sr)) * s.omega))
+	sin, cos := fp.Sincos(float64(float64(1/float64(sr)) * s.omega))
 	alpha := float64(sin * f64(0x3fe6a09e667f3bcc))
 	inv := 1 / (alpha + 1)
 	f := biquad{a1: float64(float64(cos*-2) * inv), a2: fp.Fmsub(alpha, inv, inv), age: 3}
@@ -99,6 +99,8 @@ func c32(d float64) float32 {
 	}
 	return float32(d)
 }
+
+func f64(b uint64) float64 { return math.Float64frombits(b) }
 
 func tiny(v float64) bool { return math.Float64bits(v)<<1-1 < tinyBits-1 }
 
@@ -682,7 +684,7 @@ func (c *creator) bandsWhole() ([]byte, [3]uint16) {
 			gain[k] = float64(float64(w[k]*32768) * inv)
 		}
 	}
-	cosv := libmCos(float64(peak[2] * f64(0x3f1921fb54442d18)))
+	cosv := fp.Cos(float64(peak[2] * f64(0x3f1921fb54442d18)))
 	spread := fp.Fmsub(cosv, 16384, 16384)
 	limit := [3]float64{peak[0], peak[1], spread}
 	ceil := [3]float64{3, 3, 5}
@@ -797,7 +799,7 @@ func (c *creator) bandsZoom(coef [3]uint16) []byte {
 			fs[j].step(e, i)
 		}
 		v0, v1, v2 := float64(c32(fs[0].val)), float64(c32(fs[1].val)), float64(c32(fs[2].val))
-		cv := libmCos(float64(v2 * f64(0x3f1921fb54442d18)))
+		cv := fp.Cos(float64(v2 * f64(0x3f1921fb54442d18)))
 		px := [3]byte{
 			byte(fp.Fcvtzs32(float64(s0 * v0))),
 			byte(fp.Fcvtzs32(float64(s1 * v1))),

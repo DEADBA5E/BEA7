@@ -24,7 +24,7 @@ type iirStage [6]float64
 
 // ! createLowPathFilter @101146950
 func lpStage(fc, fs, q float64) iirStage {
-	s, c := uba.AppleSincos(uba.Omega(fc, fs))
+	s, c := fp.Sincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	b0 := fp.Fmsub(c, 0.5, 0.5)
 	inv := 1.0 / (alpha + 1.0)
@@ -33,7 +33,7 @@ func lpStage(fc, fs, q float64) iirStage {
 
 // ! createHiPathFilter @101146844
 func hpStage(fc, fs, q float64) iirStage {
-	s, c := uba.AppleSincos(uba.Omega(fc, fs))
+	s, c := fp.Sincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	m := -(c + 1.0)
 	h := fp.FMA(c, 0.5, 0.5)
@@ -44,7 +44,7 @@ func hpStage(fc, fs, q float64) iirStage {
 // ! createBandPathFilterW @101146bf4
 func bpwStage(fc, fs, bw float64) iirStage {
 	w := uba.Omega(fc, fs)
-	s, c := uba.AppleSincos(w)
+	s, c := fp.Sincos(w)
 	sh := uba.AppleSinh(uba.BandPassSinhArg(bw, w, s))
 	alpha := float64(sh * s)
 	nalpha := -float64(sh * s)

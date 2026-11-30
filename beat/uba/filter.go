@@ -42,7 +42,7 @@ func (f *Biquad2D) Operate(x, y []float64) {
 
 // ! HighPathFilter2D::create @10114726c
 func NewHighPass2D(fc, fs float64) *Biquad2D {
-	s, c := AppleSincos(Omega(fc, fs))
+	s, c := fp.Sincos(Omega(fc, fs))
 	alpha := float64(s * sqrt1_2)
 	inv := 1.0 / (alpha + 1.0)
 	b0 := float64(fp.FMA(c, 0.5, 0.5) * inv)
@@ -58,7 +58,7 @@ func NewHighPass2D(fc, fs float64) *Biquad2D {
 
 // ! LowPathFilter2D::create @101147048
 func NewLowPass2D(fc, fs float64) *Biquad2D {
-	s, c := AppleSincos(Omega(fc, fs))
+	s, c := fp.Sincos(Omega(fc, fs))
 	alpha := float64(s * sqrt1_2)
 	inv := 1.0 / (alpha + 1.0)
 	b0 := float64(fp.Fmsub(c, 0.5, 0.5) * inv)

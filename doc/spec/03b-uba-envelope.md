@@ -242,9 +242,10 @@ The loop reads A[i+2] and D[i+2] up to index N-1. Those entries are the never-wr
 - calc*Integ: high.
 - getOffsetCalc: high. The control flow was traced block by block from the asm.
 - sin/cos: high. `__sincos_stret` disagrees with separate libm sin/cos on about 0.4 % of random
-  inputs, so `beat/uba` embeds `__sincos_stret` (and `sinh`) results for every filter-design
-  argument of 44100 and 48000 Hz (`libmtab.go`, regenerated and checked by `TestLibm` on a Mac).
-  For the ten (fc, fs) pairs actually used, the results are identical either way.
+  inputs, so the filter design calls `fp.Sincos`, a transcription of `__sincos_stret` (14-fp), which
+  `TestLibm` checks against the Mac's libm on every filter-design argument of 44100 and 48000 Hz.
+  `sinh` is still tabulated (`libmtab.go`). For the ten (fc, fs) pairs actually used, separate
+  sin/cos would give the same results.
 - Exactness: the IIR loops use explicit `fp.FMA` where the binary fuses and `float64(x*y)` where it
   does not (doc/spec/14-fp.md). v0 checked this bit for bit against an independent exact-fma
   implementation; the envelopes match the stage dumps of all 16 Wired tracks.
