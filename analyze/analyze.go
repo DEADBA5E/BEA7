@@ -3,12 +3,14 @@ package analyze
 import (
 	"bytes"
 	"context"
+	"math"
 	"slices"
 
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
 	"github.com/DEADBA5E/DEADBEA7/pipeline"
 	"github.com/DEADBA5E/DEADBEA7/rekordbox"
@@ -128,9 +130,7 @@ func goFile(ctx context.Context, path string, o Options) (*Result, error) {
 	if pr.Waveform != nil {
 		r.setWaveform(pr.Waveform.Tags())
 	}
-	if l := pr.Loudness; l != nil {
-		r.Loudness = &Loudness{AutoGainDB: l.AutoGainDB, Gain: l.Gain, LUFS: l.LUFS, Peak: l.Peak, SamplePeak: l.SamplePeak}
-	}
+	r.Loudness = newLoudness(pr.Loudness)
 	if pr.Cue != nil {
 		for _, c := range pr.Cue.Rows {
 			r.Cues = append(r.Cues, Cue{InFrame: c.InFrame, InMpegAbs: c.InMpegAbs, InMpegFrame: c.InMpegFrame, InMsec: c.InMsec, Kind: c.Kind})
@@ -163,8 +163,8 @@ func rekordboxFile(ctx context.Context, path string, o Options) (*Result, error)
 	if !o.NoWaveform {
 		r.setWaveform(rr.Waveform)
 	}
-	if l := rr.Loudness; l != nil && !o.NoLoudness {
-		r.Loudness = &Loudness{AutoGainDB: l.AutoGainDB, Gain: l.Gain, LUFS: l.LUFS, Peak: l.Peak, SamplePeak: l.SamplePeak}
+	if !o.NoLoudness {
+		r.Loudness = newLoudness(rr.Loudness)
 	}
 	return r, nil
 }
@@ -184,6 +184,15 @@ func (r *Result) setPhrase(p *phrase.Result) {
 		r.Phrase.Entries[i] = PhraseEntry{Beat: e.Beat, Kind: e.Kind}
 	}
 	r.Tags.PSSI = p.PSSI()
+}
+
+// ! Silence (no gating block above -70 LUFS) gives -Inf LUFS and an infinite gain, which JSON cannot
+// ! hold: such a track reports no loudness.
+func newLoudness(l *loudness.Result) *Loudness {
+	if l == nil || math.IsInf(l.LUFS, 0) || math.IsNaN(l.LUFS) {
+		return nil
+	}
+	return &Loudness{AutoGainDB: l.AutoGainDB, Gain: l.Gain, LUFS: l.LUFS, Peak: l.Peak, SamplePeak: l.SamplePeak}
 }
 
 func (r *Result) setWaveform(t map[string][]byte) {
