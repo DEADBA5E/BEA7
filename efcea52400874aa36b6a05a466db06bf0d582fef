@@ -1,0 +1,24 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "7eb2efc1a4246ced48cb5097df1eb5268e3c7b30",
+  "cost_usd": 2.1567356999999996,
+  "findings": [
+    {
+      "file": "analyze/analyze.go",
+      "line": 38,
+      "message": "Beat.Us is a uint32, but newResult fills it with uint32(b.Us()), and grid.DetailedBeatInfo.Us() returns int64 microseconds. Any beat after about 71.6 minutes (2^32 µs) wraps around, so long DJ mixes get wrong µs values in the API and in the JSON `beats` output, with no error. Make it int64 or uint64 (the JSON already uses int64). Add a test with a beat past 4295 s.",
+      "severity": "blocking"
+    },
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 128,
+      "message": "When the grid matches only under another BPM range, scoreTrack calls e.File again. That decodes the whole track and re-runs the full beat analysis just to get a phrase for the other range's grid. Stages.Grid already gives that grid, so phrase could run on it directly (or decode once and call e.Analyze). This would roughly halve the corpus time for these tracks.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds the public analyze package (one Result from the pure-Go or rekordbox backend, plus Compare and a JSON schema), the deadbea7 analyze/compare/corpus/assets commands, and the committed goldens and contract. It is mostly sound, but the public Beat type truncates beat times on long tracks.",
+  "tree": "efcea52400874aa36b6a05a466db06bf0d582fef",
+  "version": 1
+}
