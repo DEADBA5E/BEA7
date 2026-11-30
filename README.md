@@ -22,6 +22,7 @@ It prints one JSON object per file, on one line (formatted and shortened here; t
     {"InFrame": 14589, "InMpegAbs": 1432422, "InMpegFrame": 7294, "InMsec": 97263, "Kind": 5}
   ],
   "key": {"code": 3, "name": "C"},
+  "loudness": {"auto_gain_db": 1.679740954681039, "gain": 1.2133527, "lufs": -11.679740954681039, "peak": 1, "sample_peak": 1},
   "path": "Spoon_-_05_-_Revenge.mp3",
   "phrase": {
     "end_beat": 307,
@@ -40,6 +41,7 @@ These are the values rekordbox shows and stores for the track:
 - `key`: rekordbox's key `code` (0-23) and its `name`.
 - `phrase`: the song structure (ANLZ `PSSI`). `mood` is 1 high, 2 mid or 3 low, and each entry starts a phrase at a beat number; `end_beat` closes the last one. The `kind` numbers depend on the mood: for mid, 1 is Intro, 2-7 Verse 1-6, 8 Bridge, 9 Chorus and 10 Outro, so this track goes Intro, Verse 1, Verse 2, Bridge, Verse 3, Chorus, … Outro. See [Deep Symmetry's ANLZ notes](https://djl-analysis.deepsymmetry.org/rekordbox-export-analysis/anlz.html#song-structure-tag) for the high and low names.
 - `cues`: the auto cues, as rekordbox's `CUE(Auto)` hot cues. `Kind` is the hot cue slot (1, 2, 3, 5 = A-D), `InMsec` its position, and `InFrame`, `InMpegFrame`, `InMpegAbs` the frame and MPEG offsets rekordbox stores with it. The fields rekordbox stores identically for every auto cue (`OutMsec` -1, `Color` 255, `ColorTableIndex` 0, `Comment` `CUE(Auto)`) are left out.
+- `loudness`: rekordbox's loudness analysis and auto gain. `lufs` is the integrated loudness (EBU R128 over rekordbox's sampling of the track: every 2 s block on tracks under 30 s, fewer on longer ones), `sample_peak` the sample peak, and `auto_gain_db` the gain rekordbox applies for its -10 LUFS target. `gain` (10^(auto_gain_db/20)) and `peak` are the float32 values rekordbox stores in master.db (`djmdMixerParam`).
 
 The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 
@@ -49,7 +51,8 @@ The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 - `-j N`: how many files to analyze at the same time (default 1). Output stays in argument order.
 - `-range N`: rekordbox's BPM range setting. 1 (the default) is 70-180, up to 10 = 128-255.
 - `-tags`: add the raw ANLZ tags `pqtz`, `pqt2` and `pssi`, base64-encoded.
-- `-no-key`, `-no-phrase`, `-no-cue`: skip those stages.
+- `-waveform`: also analyze the waveforms and add their ANLZ tags, base64-encoded: `pwav` (mono preview, 400 columns), `pwv2` (tiny mono preview, 100 columns), `pwv3` (mono detail, 150 columns per second), `pwv4` and `pwv5` (colour preview and detail), `pwv6` and `pwv7` (3-band preview and detail) and `pwvc` (3-band normalization). These are the tags rekordbox writes to the track's `.DAT`, `.EXT` and `.2EX` files.
+- `-no-key`, `-no-phrase`, `-no-cue`, `-no-loudness`: skip those stages.
 - `-prior-key K`: the key code a re-analyzed track already had, which rekordbox writes into `PSSI`.
 
 ## Other commands

@@ -7,7 +7,7 @@
 // convertToMicrosec). Key (AnalyzeJobKey::getKey), phrase (SongStructureAnalyze) and auto cue
 // (CuePointPredictor + ScoreCalculator) are chained on the same PCM and beat grid, in the order
 // CBeatAnalyzeThread::analyze runs them.
-// Env: FULLH_NOKEY / FULLH_NOPHRASE / FULLH_NOCUE skip stages; FULLH_PRIORKEY = key code the
+// Env: FULLH_NOKEY / FULLH_NOPHRASE / FULLH_NOCUE / FULLH_NOWAVE skip stages (NOWAVE: waveforms and loudness); FULLH_PRIORKEY = key code the
 // track had before analysis (PSSI byte 0x1d; default -1 = fresh import); FULLH_FZ=0 disables
 // FPCR.FZ (the app's analysis threads run with flush-to-zero); FULLH_APP = the app bundle's Contents directory
 // (models are read from there; default the standard install).
@@ -123,6 +123,17 @@ int main(int argc, char **argv) {
     lstr sc = mkstr(appath("Resources/models/detect_cue_model/samplecnn.onnx"));
     ((void* (*)(void*, lstr*, lstr*, int, int))F(0x101b62a84))(cp, &sx, &sc, sr, 0);
   }
+  int dowave = !getenv("FULLH_NOWAVE");
+  char *wc = NULL, *la = NULL;
+  unsigned lstride = (unsigned)(total / (unsigned)sr / 30u) + 1u; if (lstride > 16) lstride = 16;
+  if (dowave) {   // WaveCreator(reader, 2*sr) @0x100d62df4 and LoudnessAnalyzer::init(2, sr), as analyze @0x100151b38/0x100151eb4
+    wc = calloc(1, 0x8560 + 64);
+    ((void (*)(void*, void*, unsigned long))F(0x100d62df4))(wc, rd, (unsigned long)(2 * sr));
+    la = calloc(1, 0x28 + 64);
+    ((void (*)(void*))F(0x1013613d4))(la);
+    ((void (*)(void*, unsigned, unsigned))F(0x10136143c))(la, 2, (unsigned)sr);
+  }
+  unsigned blk = 0;
   int chunk = 2 * sr; float *fl = malloc(4 * chunk), *fr = malloc(4 * chunk), *scr = malloc(8ul * sr), *mono = malloc(4 * chunk);
   float ratio = (float)sr / (float)dec;
   unsigned koff = 0;
@@ -130,6 +141,11 @@ int main(int argc, char **argv) {
     int n = total - pos < (unsigned)chunk ? (int)(total - pos) : chunk;
     for (int i = 0; i < n; i++) { fl[i] = s16l[pos + i]; fr[i] = s16r[pos + i]; }
     ((void (*)(void*, float*, float*, int))F(0x101f78edc))(w, fl, fr, n);        // BALibWrapper::SetSample
+    if (wc) {
+      ((void (*)(void*, float*, float*, unsigned long))F(0x100d64a4c))(wc, fl, fr, (unsigned long)n);   // WaveCreator::readWaveData
+      if (blk % lstride == 0) ((void (*)(void*, float*, float*, unsigned, unsigned))F(0x101361498))(la, fl, fr, (unsigned)n, 0x8000);
+      blk++;
+    }
     if (cp) {
       if (ch == 1) memcpy(mono, fl, 4l * n); else for (int i = 0; i < n; i++) mono[i] = (fr[i] + fl[i]) * 0.5f;
       ((void (*)(void*, float*, int))F(0x101b65598))(cp, mono, n);               // CuePointPredictor::setData
@@ -146,7 +162,56 @@ int main(int argc, char **argv) {
     pos += n;
   }
   double t3 = now();
-
+  // ---- 2b. waveforms and loudness, as analyze @0x1001533b0.. / 0x100154bb4.. / 0x100154f44..: the legacy
+  //          view makers through the notify* conversions, WaveCreator's buffers, LoudnessAnalyzer (ebur128)
+  uint8_t *wt[8] = {0}; int wl[8] = {0};
+  double lufs = 0, peak = 0, agdb = 0; float gain = 0, fpeak = 0; int lok = 0;
+  if (wc) {
+    void *lib = ((void* (*)(void*))F(0x10015d478))(F(0x105749698));   // SingletonHolder<CBeatAnalyzeLib>::get
+    struct { float h; uint32_t c; } *wi = calloc(400, 8);
+    ((int (*)(void*, void*, int))F(0x101f7928c))(w, wi, 0);           // GetLoudWave -> notifyLoud
+    uint8_t *b = calloc(400, 1);
+    for (int i = 0; i < 400; i++) { int v = ((int (*)(void*, float))F(0x10015a338))(lib, wi[i].h); b[i] = (uint8_t)((uint64_t)(float)v | wi[i].c << 5); }
+    wt[0] = b; wl[0] = 400;
+    memset(wi, 0, 400 * 8);
+    ((int (*)(void*, void*, int))F(0x101f792bc))(w, wi, 0);           // GetDotsWave -> notifyDots
+    static const int dth[13] = { 0x50c2, 0x4025, 0x32f4, 0x2879, 0x2025, 0x1989, 0x1448, 0x101c, 0xccb, 0xa29, 0x812, 0x669, 0x517 };
+    b = calloc(100, 1);
+    for (int i = 0; i < 100; i++) {
+      long x = (long)wi[i].h; int v = 2;
+      if (x == 0) v = 1; else for (int k = 0; k < 13; k++) if (x > dth[k]) { v = 15 - k; break; }
+      b[i] = (uint8_t)v;
+    }
+    wt[1] = b; wl[1] = 100;
+    int nz = ((int (*)(void*, void*))F(0x101f792ec))(w, NULL);         // GetZoomWave -> notifyZoom
+    struct { float h; uint32_t c; } *zi = calloc(nz + 1, 8);
+    ((int (*)(void*, void*))F(0x101f792ec))(w, zi);
+    b = calloc(nz + 1, 1);
+    for (int i = 0; i < nz; i++) b[i] = (uint8_t)((int)zi[i].h | zi[i].c << 5);
+    wt[2] = b; wl[2] = nz;
+    ((void (*)(void*, int, int, int, int))F(0x100d62efc))(wc, 1, 1, 1, 1);   // WaveCreator::createWave
+    float *wh = ((float* (*)(void*))F(0x100d65abc))(wc);              // notifyWhole(.., 0, 1200, 1200, 32768)
+    b = calloc(7200, 1); float inv = 1.0f / 32768.0f;
+    for (int i = 0; i < 7200; i++) { float t = wh[i] * 128.0f; b[i] = (uint8_t)(int)(t * inv); }
+    wt[3] = b; wl[3] = 7200;
+    int ncz = *(int*)(wc + 0x670); uint8_t *cz = *(uint8_t**)(wc + 0x678);
+    b = calloc(2L * ncz + 1, 1);
+    for (int i = 0; i < ncz; i++) {
+      unsigned v = cz[2 * i] | cz[2 * i + 1] << 8, o = (v & 7) << 13 | (v >> 3 & 7) << 10 | (v >> 6 & 7) << 7 | (v >> 9) << 2;
+      b[2 * i] = (uint8_t)(o >> 8); b[2 * i + 1] = (uint8_t)o;
+    }
+    wt[4] = b; wl[4] = 2 * ncz;
+    wt[5] = (uint8_t*)(wc + 0x7738); wl[5] = 3600;
+    int n3 = *(int*)(wc + 0x8550); wt[6] = *(uint8_t**)(wc + 0x8558); wl[6] = 3 * n3;
+    uint16_t *co = (uint16_t*)(wc + 0x8548); b = calloc(6, 1);
+    for (int i = 0; i < 3; i++) { b[2 * i] = (uint8_t)(co[i] >> 8); b[2 * i + 1] = (uint8_t)co[i]; }
+    wt[7] = b; wl[7] = 6;
+    int e1 = ((int (*)(void*, double*))F(0x101361694))(la, &lufs), e2 = ((int (*)(void*, double*))F(0x1013616ec))(la, &peak);
+    if (!e1 && !e2) {   // analyze @0x100154f6c: gain = exp10(trackLoudness2AutoGaindB * 0.05), both stored as float
+      lok = 1; agdb = ((double (*)(void*, double))F(0x1013617a8))(NULL, lufs);
+      gain = (float)__exp10(agdb * 0.05); fpeak = (float)peak;
+    }
+  }
   // ---- 3. AnalyzeJobBeatDetector::highPrecisionBeatAnalyze @0x10234a064 on a hand-built detector
   det_vt[0x40 / 8] = (void*)stub_log; cb_vt[0x10 / 8] = (void*)stub_notify; ds_vt[0x28 / 8] = (void*)ds_path;
   char *det = calloc(1, 0x200), *cb = calloc(1, 0x40), *par = calloc(1, 0x100), *jm = calloc(1, 0x40),
@@ -294,7 +359,31 @@ int main(int argc, char **argv) {
     fprintf(out, "%s{\"Kind\": %d, \"InMsec\": %d, \"InFrame\": %u, \"InMpegFrame\": %u, \"InMpegAbs\": %u}",
             i ? ", " : "", cues[i].kind, cues[i].ms, inf, mf, abs_);
   }
-  fprintf(out, "],\n \"time\": {\"load\": %.3f, \"decode\": %.3f, \"feed\": %.3f, \"beat\": %.3f, \"key\": %.3f, \"phrase\": %.3f, \"cue\": %.3f, \"total\": %.3f}}\n",
+  fprintf(out, "]");
+  if (wc) {   // ANLZ tags as CMusicAnalyzeFile writes them (header + body; doc/spec/15-waveform.md)
+    static const char *wn[8] = { "pwav", "pwv2", "pwv3", "pwv4", "pwv5", "pwv6", "pwv7", "pwvc" };
+    for (int k = 0; k < 8; k++) {
+      uint8_t h[24]; int hl = 0, n = wl[k];
+#define H32(v) do { h[hl] = (uint8_t)((v) >> 24); h[hl+1] = (uint8_t)((v) >> 16); h[hl+2] = (uint8_t)((v) >> 8); h[hl+3] = (uint8_t)(v); hl += 4; } while (0)
+      memcpy(h, k == 0 ? "PWAV" : k == 7 ? "PWVC" : (const char[]){ 'P', 'W', 'V', (char)(k == 1 ? '2' : '1' + k) }, 4); hl = 4;
+      switch (k) {
+      case 0: case 1: H32(0x14); H32(0x14 + n); H32(n); H32(0x10000); break;
+      case 2: H32(0x18); H32(0x18 + n); H32(1); H32(n); H32(0x960000); break;
+      case 3: H32(0x18); H32(0x18 + n); H32(6); H32(n / 6); H32(0); break;
+      case 4: H32(0x18); H32(0x18 + n); H32(2); H32(n / 2); H32(0x960305); break;
+      case 5: H32(0x14); H32(0x14 + n); H32(3); H32(n / 3); break;
+      case 6: H32(0x18); H32(0x18 + n); H32(3); H32(n / 3); H32(0x960000); break;
+      case 7: H32(0x0e); H32(0x0e + n); h[hl++] = 0; h[hl++] = 0; break;
+      }
+      fprintf(out, ",\n \"%s\": \"", wn[k]);
+      for (int i = 0; i < hl; i++) fprintf(out, "%02x", h[i]);
+      for (int i = 0; i < n; i++) fprintf(out, "%02x", wt[k][i]);
+      fprintf(out, "\"");
+    }
+    if (lok) fprintf(out, ",\n \"loudness\": {\"lufs\": \"%a\", \"sample_peak\": \"%a\", \"auto_gain_db\": \"%a\", \"gain\": \"%a\", \"peak\": \"%a\"}",
+                     lufs, peak, agdb, (double)gain, (double)fpeak);
+  }
+  fprintf(out, ",\n \"time\": {\"load\": %.3f, \"decode\": %.3f, \"feed\": %.3f, \"beat\": %.3f, \"key\": %.3f, \"phrase\": %.3f, \"cue\": %.3f, \"total\": %.3f}}\n",
           t1 - t0, t2 - t1, t3 - t2, t4 - t3, t5 - t4, t6 - t5, t7 - t6, t7 - t0);
   if (out != stdout) fclose(out);
   fflush(0); _exit(0);   // skip the app's static destructors

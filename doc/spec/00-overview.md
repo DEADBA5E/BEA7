@@ -2,8 +2,9 @@
 
 DEADBEA7 reproduces, bit for bit, what rekordbox 7.2.14 writes when it analyzes a track with its
 default settings: the high-precision beat grid (ANLZ `PQTZ`/`PQT2`, DB `BPM`), the key (DB
-`KeyID`/`ScaleName`), the song structure (ANLZ `.EXT` `PSSI`) and the auto cues (`djmdCue` rows with
-Comment `CUE(Auto)`). The public entry point is the `analyze` package (`analyze.File`); the
+`KeyID`/`ScaleName`), the song structure (ANLZ `.EXT` `PSSI`), the auto cues (`djmdCue` rows with
+Comment `CUE(Auto)`), the waveforms (ANLZ `PWAV`, `PWV2` in `.DAT`; `PWV3`, `PWV4`, `PWV5` in `.EXT`;
+`PWV6`, `PWV7`, `PWVC` in `.2EX`) and the loudness / auto gain (DB `djmdMixerParam` Gain and Peak). The public entry point is the `analyze` package (`analyze.File`); the
 `deadbea7 analyze` command prints its result as JSON.
 
 | Setting (rekordbox3.settings key)  | Default | Meaning |
@@ -13,6 +14,7 @@ Comment `CUE(Auto)`). The public entry point is the `analyze` package (`analyze.
 | `trackAnalysisBpmRange`            | 1       | 70–180 (`grid.BPMRangeList`; `analyze.Options.BPMRange`) |
 | `trackHiPrecisionBeatAnalysisMode` | 0       | `TrackBeatAnalyzeMode` |
 | key / phrase / auto cue            | on      | `09-key.md`, `10-phrase.md`, `11-autocue.md` |
+| waveforms / auto gain              | on      | `15-waveform-mono.md`, `16-waveform-color.md`, `17-loudness.md` |
 
 ## Backends
 
@@ -25,8 +27,9 @@ Comment `CUE(Auto)`). The public entry point is the `analyze` package (`analyze.
   `13-full-harness.md`), macOS arm64 only. It is the reference the `go` backend is tested against.
 
 `Result` holds what both backends can deliver identically: BPM×100, the beat grid (beat in bar,
-BPM×100, ms, µs), key code and name, phrase mood / end beat / (beat, kind) entries, auto cues and the
-`PQTZ`, `PQT2` and `PSSI` tag bytes. Two things are left out on purpose:
+BPM×100, ms, µs), key code and name, phrase mood / end beat / (beat, kind) entries, auto cues, the
+loudness (LUFS, sample peak, auto-gain dB, master.db's gain and peak) and the `PQTZ`, `PQT2`, `PSSI`
+and waveform tag bytes. Two things are left out on purpose:
 
 - Auto-cue rows carry only `Kind`, `InMsec`, `InFrame`, `InMpegFrame` and `InMpegAbs`. The other
   `djmdCue` fields are the same for every auto cue (`OutMsec` −1, `Color` 255, `ColorTableIndex` 0,
@@ -75,6 +78,8 @@ CBeatAnalyzeThread::analyze()                         0x100150a70
           (bpmToDouble 0x10234b274 / bpmToHalf 0x10234b890 / renumberBeat 0x10234ba10)
  └ CBeatAnalyzeThread::notifyBeat → ANLZ PQTZ / PQT2
  then, on the same reader's PCM and the finished grid: key (09), phrase (10), auto cue (11)
+ and, fed in the same read loop: legacy LoudViewMaker / ZoomViewMaker → PWAV, PWV2, PWV3 (15),
+ analyzer::WaveCreator → PWV4–PWV7, PWVC (16), LoudnessAnalyzer (libebur128) → gain, peak (17)
 ```
 
 "High precision" is a hybrid: the ML beats and downbeats are refined by the legacy DSP beat library
@@ -110,6 +115,9 @@ the range does not enter any earlier stage.
 | [13-aac.md](13-aac.md) | M4A/MP4 AAC and FLAC input, reader-side resampling | `audio/m4a`, `audio/flac`, `audio/resample` |
 | [13-full-harness.md](13-full-harness.md) | the `rekordbox` backend | `rekordbox` |
 | [14-fp.md](14-fp.md) | floating-point semantics, Apple libm in portable Go | `fp` |
+| [15-waveform-mono.md](15-waveform-mono.md) | mono waveforms PWAV, PWV2, PWV3 | `waveform` |
+| [16-waveform-color.md](16-waveform-color.md) | colour and 3-band waveforms PWV4–PWV7, PWVC | `waveform` |
+| [17-loudness.md](17-loudness.md) | loudness, auto gain (libebur128) | `loudness` |
 
 Supported input: MP3, FLAC and M4A/MP4 (AAC-LC and HE-AAC; AudioToolbox on macOS, FFmpeg on Linux).
 Files at 44.1 or 48 kHz are analyzed at their own rate; other rates are resampled by rekordbox's
@@ -136,6 +144,9 @@ reader-side converter to 48 kHz (multiples of 8000) or 44.1 kHz (`resample.Decod
   BPM and Focus BPM. They were recorded from the `go` backend while `pipeline`'s test
   compared the same values with the app's own (the proof of concept's stage dumps), so they let any
   machine locate a divergence by stage without those dumps.
+- **Waveforms and loudness** (`wave.json`): per Wired track, the SHA-256 of each waveform tag and
+  the exact loudness values, recorded from the `rekordbox` backend (rekordbox 7.2.20), which matches
+  the app's own ANLZ files and master.db on the Wired CD and on library tracks (13-full-harness §4).
 
 `deadbea7 corpus` scores a whole rekordbox library the same way: `internal/masterdb` decrypts
 `master.db` (SQLCipher 4 defaults: PBKDF2-HMAC-SHA512 with 256000 rounds, AES-256-CBC pages with an

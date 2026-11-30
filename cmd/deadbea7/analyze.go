@@ -20,18 +20,20 @@ func analyzeCmd(ctx context.Context, args []string) error {
 	jobs := fl.Int("j", 1, "files to analyze at the same time (output stays in argument order)")
 	noCue := fl.Bool("no-cue", false, "skip auto cues")
 	noKey := fl.Bool("no-key", false, "skip key analysis")
+	noLoudness := fl.Bool("no-loudness", false, "skip loudness and auto gain")
 	noPhrase := fl.Bool("no-phrase", false, "skip phrase analysis")
 	priorKey := fl.Int("prior-key", 0, "key code the track had before analysis (PSSI header byte 0x1d; 0 = fresh import)")
 	rng := fl.Int("range", 1, "BPM range index (1 = 70-180, 2 = 48-95, 3 = 58-115, ... 10 = 128-255)")
 	tags := fl.Bool("tags", false, "include the base64 ANLZ tags (PQTZ, PQT2, PSSI)")
+	wave := fl.Bool("waveform", false, "analyze the waveforms and include their base64 ANLZ tags (PWAV, PWV2-PWV7, PWVC)")
 	if err := fl.Parse(args); err != nil {
 		return err
 	}
 	if fl.NArg() == 0 {
 		return errors.New(usage)
 	}
-	o := analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*backend), NoCue: *noCue, NoKey: *noKey, NoPhrase: *noPhrase,
-		PriorKey: *priorKey}
+	o := analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*backend), NoCue: *noCue, NoKey: *noKey, NoLoudness: *noLoudness,
+		NoPhrase: *noPhrase, NoWaveform: !*wave, PriorKey: *priorKey}
 	enc := json.NewEncoder(os.Stdout)
 	var failed int
 	results := analyzeAll(ctx, fl.Args(), o, *jobs)
@@ -47,7 +49,7 @@ func analyzeCmd(ctx context.Context, args []string) error {
 			continue
 		}
 		if !*tags {
-			r.Tags = analyze.Tags{}
+			r.Tags.PQT2, r.Tags.PQTZ, r.Tags.PSSI = nil, nil, nil
 		}
 		if err := enc.Encode(r); err != nil {
 			return err

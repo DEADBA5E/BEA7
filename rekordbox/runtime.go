@@ -191,7 +191,7 @@ func driverEnv(env []string, app string, o Options) []string {
 	for _, f := range []struct {
 		name string
 		on   bool
-	}{{"FULLH_NOCUE=1", o.NoCue}, {"FULLH_NOKEY=1", o.NoKey}, {"FULLH_NOPHRASE=1", o.NoPhrase}} {
+	}{{"FULLH_NOCUE=1", o.NoCue}, {"FULLH_NOKEY=1", o.NoKey}, {"FULLH_NOPHRASE=1", o.NoPhrase}, {"FULLH_NOWAVE=1", o.NoWave}} {
 		if f.on {
 			out = append(out, f.name)
 		}
