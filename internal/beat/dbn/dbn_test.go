@@ -145,21 +145,21 @@ func TestTracker(t *testing.T) {
 			from, to int
 			name     string
 		}{
-			{from: 0, name: "short", to: 8},
+			{from: 0, name: "short", to: 4},
 		} {
 			t.Run(tc.name, func(t *testing.T) { replayCases(t, m, tc.from, tc.to) })
 		}
 	})
 	t.Run("synthetic-long", func(t *testing.T) {
 		if testing.Short() {
-			t.Skip("replays 21 cases of up to 687 frames")
+			t.Skip("replays 25 cases of up to 687 frames")
 		}
 		m := newModel(t)
 		for _, tc := range []struct {
 			from, to int
 			name     string
 		}{
-			{from: 8, name: "long", to: 29},
+			{from: 4, name: "long", to: 29},
 		} {
 			t.Run(tc.name, func(t *testing.T) { replayCases(t, m, tc.from, tc.to) })
 		}
