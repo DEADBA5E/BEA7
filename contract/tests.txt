@@ -1703,6 +1703,15 @@ github.com/DEADBA5E/DEADBEA7/pipeline
       mono-same
       shared
       two-readers
+  TestStageCalls
+    bpm-range
+      above
+      default
+      negative
+    release
+      cancelled
+      kept
+      released
   TestVersion
     module
       absent

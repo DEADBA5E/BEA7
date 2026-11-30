@@ -12,6 +12,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/DEADBA5E/DEADBEA7/backend"
+	"github.com/DEADBA5E/DEADBEA7/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/cue"
 	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
@@ -23,11 +24,11 @@ type engineBackend struct {
 }
 
 func (e *Engine) Backend() backend.Backend {
-	return engineBackend{audio: &audioCache{m: map[string]*Decoded{}}, e: e}
+	return engineBackend{audio: newAudioCache(), e: e}
 }
 
 func DefaultBackend() backend.Backend {
-	return engineBackend{audio: &audioCache{m: map[string]*Decoded{}}}
+	return engineBackend{audio: newAudioCache()}
 }
 
 func (b engineBackend) engine() (*Engine, error) {
@@ -128,11 +129,31 @@ func (engineBackend) Close() error { return nil }
 // ! audioCache keeps the tracks this backend decoded or read, by PCM path, until Release, so the
 // ! stage calls of one analysis decode and read once.
 type audioCache struct {
-	m  map[string]*Decoded
-	mu sync.Mutex
+	gone map[string]bool
+	m    map[string]*Decoded
+	mu   sync.Mutex
 }
 
-func (b engineBackend) decoded(a *backend.Audio) (*Decoded, error) {
+func newAudioCache() *audioCache {
+	return &audioCache{gone: map[string]bool{}, m: map[string]*Decoded{}}
+}
+
+// ! keep stores a track unless its call was cancelled or the host already released it: a cancelled
+// ! stage can finish reading after the host's Release, and that track would stay in memory for the
+// ! life of the plugin.
+func (c *audioCache) keep(ctx context.Context, path string, d *Decoded) *Decoded {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if prev := c.m[path]; prev != nil {
+		return prev
+	}
+	if ctx.Err() == nil && !c.gone[path] {
+		c.m[path] = d
+	}
+	return d
+}
+
+func (b engineBackend) decoded(ctx context.Context, a *backend.Audio) (*Decoded, error) {
 	b.audio.mu.Lock()
 	d := b.audio.m[a.PCM]
 	b.audio.mu.Unlock()
@@ -143,13 +164,7 @@ func (b engineBackend) decoded(a *backend.Audio) (*Decoded, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.audio.mu.Lock()
-	defer b.audio.mu.Unlock()
-	if prev := b.audio.m[a.PCM]; prev != nil {
-		return prev, nil
-	}
-	b.audio.m[a.PCM] = d
-	return d, nil
+	return b.audio.keep(ctx, a.PCM, d), nil
 }
 
 func (b engineBackend) Decode(ctx context.Context, path, dir string) (*backend.Audio, error) {
@@ -170,9 +185,7 @@ func (b engineBackend) Decode(ctx context.Context, path, dir string) (*backend.A
 		os.Remove(f.Name())
 		return nil, err
 	}
-	b.audio.mu.Lock()
-	b.audio.m[f.Name()] = d
-	b.audio.mu.Unlock()
+	b.audio.keep(ctx, f.Name(), d)
 	return &backend.Audio{PCM: f.Name(), Source: path}, nil
 }
 
@@ -180,11 +193,15 @@ func (b engineBackend) Release(_ context.Context, a *backend.Audio) error {
 	b.audio.mu.Lock()
 	defer b.audio.mu.Unlock()
 	delete(b.audio.m, a.PCM)
+	b.audio.gone[a.PCM] = true
 	return nil
 }
 
 func (b engineBackend) Beats(ctx context.Context, a *backend.Audio, bpmRange int) (*backend.Grid, error) {
-	e, d, err := b.prepare(a)
+	if bpmRange < 1 || bpmRange >= len(grid.BPMRangeList) {
+		return nil, errors.Newf("pipeline: BPM range index %d, want 1..%d", bpmRange, len(grid.BPMRangeList)-1)
+	}
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +214,7 @@ func (b engineBackend) Beats(ctx context.Context, a *backend.Audio, bpmRange int
 }
 
 func (b engineBackend) Key(ctx context.Context, a *backend.Audio, g *backend.Grid) (*int, error) {
-	e, d, err := b.prepare(a)
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +226,7 @@ func (b engineBackend) Key(ctx context.Context, a *backend.Audio, g *backend.Gri
 }
 
 func (b engineBackend) Phrase(ctx context.Context, a *backend.Audio, g *backend.Grid, priorKey int) ([]byte, error) {
-	e, d, err := b.prepare(a)
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +238,7 @@ func (b engineBackend) Phrase(ctx context.Context, a *backend.Audio, g *backend.
 }
 
 func (b engineBackend) Cues(ctx context.Context, a *backend.Audio, g *backend.Grid, pssi []byte) ([]backend.Cue, error) {
-	e, d, err := b.prepare(a)
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +254,7 @@ func (b engineBackend) Cues(ctx context.Context, a *backend.Audio, g *backend.Gr
 }
 
 func (b engineBackend) Waveform(ctx context.Context, a *backend.Audio) (map[string][]byte, error) {
-	e, d, err := b.prepare(a)
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
@@ -249,19 +266,19 @@ func (b engineBackend) Waveform(ctx context.Context, a *backend.Audio) (map[stri
 }
 
 func (b engineBackend) Loudness(ctx context.Context, a *backend.Audio) (*loudness.Result, error) {
-	e, d, err := b.prepare(a)
+	e, d, err := b.prepare(ctx, a)
 	if err != nil {
 		return nil, err
 	}
 	return e.Loudness.Loudness(ctx, d)
 }
 
-func (b engineBackend) prepare(a *backend.Audio) (*Engine, *Decoded, error) {
+func (b engineBackend) prepare(ctx context.Context, a *backend.Audio) (*Engine, *Decoded, error) {
 	e, err := b.engine()
 	if err != nil {
 		return nil, nil, err
 	}
-	d, err := b.decoded(a)
+	d, err := b.decoded(ctx, a)
 	return e, d, err
 }
 

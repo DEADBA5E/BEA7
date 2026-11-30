@@ -1,8 +1,13 @@
 package pipeline
 
 import (
+	"context"
+	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"testing"
+
+	"github.com/DEADBA5E/DEADBEA7/backend"
 )
 
 func TestVersion(t *testing.T) {
@@ -25,6 +30,58 @@ func TestVersion(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				if got := versionIn(&tc.bi); got != tc.want {
 					t.Errorf("version %q, want %q", got, tc.want)
+				}
+			})
+		}
+	})
+}
+
+func TestStageCalls(t *testing.T) {
+	t.Run("bpm-range", func(t *testing.T) {
+		for _, tc := range []struct {
+			index int
+			name  string
+		}{{0, "default"}, {11, "above"}, {-1, "negative"}} {
+			t.Run(tc.name, func(t *testing.T) {
+				b := DefaultBackend().(backend.Stager)
+				if _, err := b.Beats(context.Background(), &backend.Audio{PCM: filepath.Join(t.TempDir(), "absent.pcm")}, tc.index); err == nil ||
+					!strings.Contains(err.Error(), "BPM range") {
+					t.Errorf("error %v, want the BPM range rejected", err)
+				}
+			})
+		}
+	})
+	t.Run("release", func(t *testing.T) {
+		for _, tc := range []struct {
+			cancelled bool
+			name      string
+			released  bool
+		}{
+			{false, "kept", false},
+			{true, "cancelled", false},
+			{false, "released", true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "a.pcm")
+				pcm := PCM{Channels: 1, L: []float32{1, 2}, SR: 44100}
+				if err := WritePCM(path, &Decoded{Legacy: pcm, ML: pcm, ReaderSR: 44100}); err != nil {
+					t.Fatal(err)
+				}
+				b := DefaultBackend().(engineBackend)
+				a := &backend.Audio{PCM: path}
+				if tc.released {
+					b.Release(context.Background(), a)
+				}
+				ctx, cancel := context.WithCancel(context.Background())
+				if tc.cancelled {
+					cancel()
+				}
+				defer cancel()
+				if _, err := b.decoded(ctx, a); err != nil {
+					t.Fatal(err)
+				}
+				if kept := b.audio.m[path] != nil; kept != (!tc.cancelled && !tc.released) {
+					t.Errorf("kept %v after a cancelled (%v) or released (%v) call", kept, tc.cancelled, tc.released)
 				}
 			})
 		}

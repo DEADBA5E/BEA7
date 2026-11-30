@@ -92,6 +92,11 @@ func (c *composed) Analyze(ctx context.Context, r *Request) (*Result, error) {
 			return nil, errors.Mark(errors.Newf("backend: %s has no per-stage call for %s", i.Name, s), ErrUnimplemented)
 		}
 	}
+	if r.BPMRange == 0 {
+		rr := *r
+		rr.BPMRange = 1
+		r = &rr
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	run := &composedRun{c: c, cancel: cancel, ctx: ctx, path: r.Path}
