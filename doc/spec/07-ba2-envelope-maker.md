@@ -1,6 +1,6 @@
 # 07 — `BeatAnalyzer_2_0::UnitEnvelopeMaker` (Analyzer+0x5e8): envelope + legacy beat-list post-processing
 
-rekordbox 7.2.14 macOS arm64. Static analysis only. Implementation: `internal/beat/ba2/envmaker.go`.
+rekordbox 7.2.14 macOS arm64. Static analysis only. Implementation: `beat/ba2/envmaker.go`.
 
 | method | addr |
 |---|---|

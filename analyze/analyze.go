@@ -7,11 +7,11 @@ import (
 
 	"github.com/cockroachdb/errors"
 
-	"github.com/DEADBA5E/DEADBEA7/internal/beat/grid"
-	"github.com/DEADBA5E/DEADBEA7/internal/key"
-	"github.com/DEADBA5E/DEADBEA7/internal/phrase"
-	"github.com/DEADBA5E/DEADBEA7/internal/pipeline"
-	"github.com/DEADBA5E/DEADBEA7/internal/rekordbox"
+	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/phrase"
+	"github.com/DEADBA5E/DEADBEA7/pipeline"
+	"github.com/DEADBA5E/DEADBEA7/rekordbox"
 )
 
 type Backend string

@@ -4,10 +4,10 @@ Scope: what the app's readers deliver for `.m4a` / `.mp4` AAC files, up to the L
 that the analysis consumes (beat grid, key, phrase), plus the reader-side sample-rate converter.
 That converter applies to every format whose reader rate is not the decode rate.
 
-Go: `internal/audio/m4a` (FileReadMp4 + decoder backends), `internal/audio/resample`
-(SampleRateConverter), `internal/audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 is
-`internal/pipeline.Decode`. In v0 these were `internal/m4a`, `internal/src`,
-`internal/flacread`, `internal/pipeline` and the `tools/m4adump` comparison tool.
+Go: `audio/m4a` (FileReadMp4 + decoder backends), `audio/resample`
+(SampleRateConverter), `audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 is
+`pipeline.Decode`. In v0 these were `internal/m4a`, `internal/src`,
+`internal/flacread`, `pipeline` and the `tools/m4adump` comparison tool.
 
 Legend as elsewhere: **[V]** read from the code, **[E]** confirmed empirically against the app's own
 code in-process, **[A]** assumption.
@@ -41,7 +41,7 @@ tests the extension (`endsWithIgnoreCase`, not the content). The first reader wh
 
 ### 1.1 FileReadFlac [V]
 
-`internal/audio/flac`. libFLAC stream decoder; FLAC is lossless, so any conforming decoder gives the
+`audio/flac`. libFLAC stream decoder; FLAC is lossless, so any conforming decoder gives the
 same integers (the Go port uses github.com/mewkiz/flac).
 
 * length = STREAMINFO `total_samples` (FileReadFlac+0x40, metadata callback @0x102838c4c); a stream
@@ -186,7 +186,7 @@ coef[p][j] = (float)((h[up*(j+phase[p]) + up - down*p - 1] * up) * 1.0),  j in 0
 The normalisation flag is 0 (scale 1). j! is exact in double up to 21!, so the order of the
 NEON factorial product does not matter. `sin` and `pow` are Apple libm. The Go port uses correctly
 rounded double-double versions of both, and the coefficient tables are **bit-identical to the app's
-for 22 rate pairs** (v0 `rdh srctab` dumps; `internal/audio/resample` `TestFilter/app` compares
+for 22 rate pairs** (v0 `rdh srctab` dumps; `audio/resample` `TestFilter/app` compares
 dumps in `$RB_SRC_TABLES`, and `TestFilter/tables` pins 11 of the tables by digest).
 
 ### 6.3 Streaming (`convertSpecifyingOutputNum` @0x1028b0800, `convolute_fine` @0x1028b2000)
@@ -238,7 +238,7 @@ For HE-AAC with timescale 44100, `getFileSampleRate()` = 44100 but FileReadMp4 r
 The final grid follows the legacy timeline (DB `Length` 277 s, last PQTZ beat at 277 s). This
 mixture is what the collection's ANLZ files hold: analysing the resampled stream for both paths
 gives 0/10, the core at double speed for both gives 0/10, and the split gives 10/10 grids
-(v0 `internal/pipeline` `decode` → `leg`, `ml`).
+(v0 `pipeline` `decode` → `leg`, `ml`).
 
 The same rule applies to any reader whose rate differs from `getFileSampleRate()`. For MP3/FLAC
 they are equal, so both readers coincide, resampled when the rate is not 44100/48000 (previously

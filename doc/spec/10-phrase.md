@@ -1,7 +1,7 @@
-# 10 — Phrase analysis (song structure, ANLZ `.EXT` `PSSI`; internal/phrase)
+# 10 — Phrase analysis (song structure, ANLZ `.EXT` `PSSI`; phrase)
 
 rekordbox 7.2.14, arm64 vmaddrs. **[V]** verified bit-exact against the app, **[A]** assumption /
-not yet verified. Go: `internal/phrase` (`phrase.Analyze`).
+not yet verified. Go: `phrase` (`phrase.Analyze`).
 
 ## 1. Summary
 

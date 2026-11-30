@@ -46,6 +46,7 @@ The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 `analyze` flags:
 
 - `-backend go|rekordbox`: which backend runs the analysis (see below).
+- `-j N`: how many files to analyze at the same time (default 1). Output stays in argument order.
 - `-range N`: rekordbox's BPM range setting. 1 (the default) is 70-180, up to 10 = 128-255.
 - `-tags`: add the raw ANLZ tags `pqtz`, `pqt2` and `pssi`, base64-encoded.
 - `-no-key`, `-no-phrase`, `-no-cue`: skip those stages.
@@ -101,4 +102,4 @@ With rekordbox and the audio, any Mac can verify exactness on its own: the expec
 
 ## License
 
-`internal/audio/mpg123` is a Go port of libmpg123 1.15.3 and is licensed under the LGPL-2.1 (its [LICENSE](internal/audio/mpg123/LICENSE) and [AUTHORS](internal/audio/mpg123/AUTHORS.mpg123)); a program that links it must let its users replace that part. The WIRED CD tracks used by the tests are Creative Commons licensed and are downloaded, never committed.
+`audio/mpg123` is a Go port of libmpg123 1.15.3 and is licensed under the LGPL-2.1 (its [LICENSE](audio/mpg123/LICENSE) and [AUTHORS](audio/mpg123/AUTHORS.mpg123)); a program that links it must let its users replace that part. The WIRED CD tracks used by the tests are Creative Commons licensed and are downloaded, never committed.

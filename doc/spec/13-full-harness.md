@@ -1,4 +1,4 @@
-# 13 — The rekordbox backend: full headless analysis in-process (`internal/rekordbox`)
+# 13 — The rekordbox backend: full headless analysis in-process (`rekordbox`)
 
 The `rekordbox` backend runs rekordbox's complete default analysis on one audio file inside a plain
 process, using only the app's code: its decoder (`rbxfrm::PcmReaderTemplate`), its legacy beat
@@ -6,8 +6,8 @@ library, its TensorFlow beat models through `madmom::analyze`, and its key, phra
 code. We supply no decoded PCM, beats or model outputs. It is the independent reference the `go`
 backend is checked against.
 
-Go: `internal/rekordbox` (runtime setup, the `fullh` driver, result parsing),
-`internal/rekordbox/research` (the stage drivers and in-process probe/trace tools, §8). In v0 this was
+Go: `rekordbox` (runtime setup, the `fullh` driver, result parsing),
+`rekordbox/internal/research` (the stage drivers and in-process probe/trace tools, §8). In v0 this was
 `re/harness/` (`make_dylib.py`, `fullh.c`, `ba2h.c`, …) built by hand with Python and lief.
 
 Markers: [V] verified bit-exact against the app's own output (golden ANLZ + DB rows).
@@ -238,7 +238,7 @@ The TF SavedModel is reloaded by every `madmom::analyze` call.
   run here). Sample rates other than 44.1/48 kHz were not exercised.
 * Second-generation cue Kinds (re-analysis appends 6..9) and non-default auto-cue settings.
 
-## 8. Research drivers (`internal/rekordbox/research`)
+## 8. Research drivers (`rekordbox/internal/research`)
 
 The stage drivers of the reverse-engineering work, embedded the same way and compiled into a runtime
 dir by `research.Build(ctx, rt)` (binaries land next to `librb.dylib`; `TestBuild` builds them all and

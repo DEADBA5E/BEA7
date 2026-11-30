@@ -2,10 +2,10 @@
 
 Scope: everything inside `madmom::analyze` up to the `madmom::downbeat_tracking` call, plus the
 decoder (`rbxfrm::PcmReaderTemplate<Float2>` → `rbxfrm::FileReadMp3` → bundled libmpg123).
-Implementation: `internal/beat/frontend` (analysis window, mono mix, chunk plan),
-`internal/audio/pcm` (the reader's int16 stream, shared with the legacy beat analysis and key),
-`internal/beat/beatnet` (the model, 12-model-numerics.md), `internal/assets` (model files, §8);
-decoding lives in `internal/audio` (08-mpg123.md, 13-aac.md).
+Implementation: `beat/frontend` (analysis window, mono mix, chunk plan),
+`audio/pcm` (the reader's int16 stream, shared with the legacy beat analysis and key),
+`beat/beatnet` (the model, 12-model-numerics.md), `assets` (model files, §8);
+decoding lives in `audio` (08-mpg123.md, 13-aac.md).
 
 Legend: **[V]** read directly from code, **[E]** confirmed empirically with the bundled
 libmpg123 / SavedModel, **[A]** assumption / not fully traced.
@@ -81,7 +81,7 @@ AnalyzeJobBeatDetector::highPrecisionBeatAnalyze                 0x10234a064
   `Model::run` = `Session::Run(inputs, outputs, {}, &out)` (no RunOptions). **[V]**
   Bundled C API with this config is **bit-identical** to pip TF 2.16.1 `saved_model.load` signatures
   (16/16 Wired 60 s windows, model7/model8, odd lengths; intra/inter 1 vs 12; reruns) — 0 ULP. **[E]**
-  This repository evaluates the SavedModel in pure Go only (`internal/beat/beatnet`, 12-model-numerics.md);
+  This repository evaluates the SavedModel in pure Go only (`beat/beatnet`, 12-model-numerics.md);
   v0's TensorFlow C backend was the reference it was proven against and is not ported.
 * Input per call: tensor DT_FLOAT shape `[1, len]`, data `x[i] = (R[i] + L[i]) * 0.5f` (float32,
   `fadd` then `fmul`; NEON and scalar paths identical) — **no gain, normalisation, resampling,
@@ -138,23 +138,23 @@ Constant-tempo mode (`hendou=0`): exactly one model8 call on the 60 s window, no
   (0x1028313c0): feeds one frame (`min(size,0x2000)` bytes) per `mpg123_decode_frame`; NEED_MORE
   lag compensated via `+0xfc`; decoded buffers shorter than a full frame are dropped; seek →
   reopen at `frame-5` (5-frame preroll). Output float = `float(int16) * 0x38000000 (1/32768)` per
-  channel; R = sample[ch-1] (mono: L=R). **[V]**, emulated 1:1 in `internal/audio/mp3`.
+  channel; R = sample[ch-1] (mono: L=R). **[V]**, emulated 1:1 in `audio/mp3`.
 * Net result **[E]** (Spoon – Revenge, bundled lib, block sizes 512/1024/1152/4096 identical):
   `app_pcm[t] == mpg123_no_gapless_int16[t - 1152] / 32768` exactly, `app_pcm[0:1152] = 0`
   (Xing frame), length = ng + 1152. I.e. **app PCM = 1 silent Xing frame + non-gapless libmpg123
   16-bit decode**. vs. libmpg123 gapless: +1681 samples (1152 + 529 decoder delay; this file has
   no LAME delay), vs ffmpeg: +1152 (ffmpeg float decoder is not bit-identical).
 * Sample rates other than 44.1/48 k are resampled by the reader (`rbxfrm::SampleRateConverter`,
-  `f2dsp::c_src` Kaiser, `Float2_SamplingFunctionSRC.cpp`): bit-exact port in `internal/audio/resample`, see
+  `f2dsp::c_src` Kaiser, `Float2_SamplingFunctionSRC.cpp`): bit-exact port in `audio/resample`, see
   13-aac.md §6. Which reader is resampled (the CBeatAnalyzeThread reader vs madmom's): 13-aac.md §7.
-* FLAC: `internal/audio/flac` (FileReadFlac). M4A/MP4 AAC: `internal/audio/m4a` (FileReadMp4), 13-aac.md.
+* FLAC: `audio/flac` (FileReadFlac). M4A/MP4 AAC: `audio/m4a` (FileReadMp4), 13-aac.md.
   WAV/AIFF/ALAC/.aac: not traced.
 
 ## 6. Self-check (`Spoon_-_05_-_Revenge.mp3`, 44.1 kHz stereo, 5662 frames incl. Xing)
 
 | decoder | samples |
 |---|---|
-| app emulation (`internal/audio/mp3`) | 6 522 624 (= 5662·1152) |
+| app emulation (`audio/mp3`) | 6 522 624 (= 5662·1152) |
 | libmpg123 no gapless | 6 521 472 |
 | libmpg123 gapless | 6 520 943 |
 | ffmpeg (default) | 6 521 472 |
@@ -182,13 +182,13 @@ hendou=0 (offset 0 assumed): 2 646 000 samples → (6001, 2) — model8.
 5. `checkContinuousMpegSync` return codes (1 = retry at +1, 2 = abort) only approximated.
 6. ~~SRC path~~ (13-aac.md §6) and WAV/AIFF/ALAC/.aac readers unimplemented.
 
-## 8. Model files and tables (`internal/assets`)
+## 8. Model files and tables (`assets`)
 
 The beat models, the tracker's transition tables (02-dbn.md §3) and the auto-cue models are
 AlphaTheta's and are never committed. `assets.Open` finds them, first match wins:
 
 1. embedded: a binary built with `-tags embedassets` after `deadbea7 assets` filled
-   `internal/assets/files/` (git-ignored);
+   `assets/files/` (git-ignored);
 2. `$RB_ASSETS`: a directory with the pack layout (also written by `deadbea7 assets -out DIR`),
    for Linux and other machines without the app;
 3. the installed app: `$RB_APP`, default `/Applications/rekordbox 7/rekordbox.app`.
