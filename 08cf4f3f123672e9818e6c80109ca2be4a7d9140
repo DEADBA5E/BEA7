@@ -1,0 +1,18 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "9c7f7b467edb4047015776e7fda27a1a8ed088df",
+  "cost_usd": 1.2926083,
+  "findings": [
+    {
+      "file": "backend/compose.go",
+      "line": 186,
+      "message": "When the shared decode fails (or the cache key can't be computed), every stage waiting on it gets the same error. Whichever stage reaches `fail` first wraps it with its own name, so the report can read \"loudness: …\" or \"waveform: …\" for what was really a decode failure, and the name changes from run to run. That goes against the commit's promise that the error names the stage that failed. Wrap decode errors as `decode` inside `run.decode` and keep `stage` from adding a second, misleading stage name.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change makes stage-by-stage runs cancel every other stage, including beats, when the first stage fails, and report only that stage's error. Cache writes become best effort, and results are not cached when the go backend can't identify its rekordbox assets. The logic is sound and tested; one small issue is that the reported error can name the wrong stage.",
+  "tree": "08cf4f3f123672e9818e6c80109ca2be4a7d9140",
+  "version": 1
+}
