@@ -43,6 +43,8 @@ func Hypotf(x, y, out []float32) {
 	C.hypotf_vec(C.uint32_t(len(out)), (*C.float)(unsafe.Pointer(&x[0])), (*C.float)(unsafe.Pointer(&y[0])), (*C.float)(unsafe.Pointer(&out[0])))
 }
 
+func Log(x float64) float64 { return float64(C.log(C.double(x))) }
+
 func Log10Slice(x, y []float64) {
 	if len(x) > 0 {
 		C.log10_slice((*C.double)(unsafe.Pointer(&x[0])), (*C.double)(unsafe.Pointer(&y[0])), C.long(len(x)))
