@@ -4,6 +4,126 @@ github.com/DEADBA5E/DEADBEA7/internal/analyzers/fpmath_test
     fixtures [slow]
       bad
       good
+github.com/DEADBA5E/DEADBEA7/internal/audio/flac
+  TestDecode
+    reject
+      not-flac
+      three-channels
+    samples
+      16-bit-mono
+      16-bit-stereo
+      24-bit-stereo
+github.com/DEADBA5E/DEADBEA7/internal/audio/m4a
+  TestASC
+    core
+      he-explicit
+      he-hierarchical
+      lc
+    parse
+      he-explicit
+      he-hierarchical
+      lc
+  TestDecodeFile
+    timeline
+      he-core
+      lc
+  TestParse
+    frames
+      co64
+      he-hierarchical
+      he-implicit
+      lc
+      mdat-first
+    reject
+      8-bit
+      alac
+      six-channels
+github.com/DEADBA5E/DEADBEA7/internal/audio/mp3
+  TestDecode
+    timeline
+      cbr
+      xing
+  TestFrameTable
+    parse
+      cbr
+      id3
+      info
+      junk
+      mpeg2-mono
+      xing
+    reject
+      bad-bitrate
+      empty
+      layer-reserved
+      zeros
+github.com/DEADBA5E/DEADBEA7/internal/audio/mpg123_test
+  TestDecode
+    streams
+      id3-junk
+      mpeg1-l1-joint
+      mpeg1-l1-stereo
+      mpeg1-l2-dual
+      mpeg1-l2-stereo
+      mpeg1-l3-crc
+      mpeg1-l3-joint
+      mpeg1-l3-mono
+      mpeg1-l3-stereo
+      mpeg2-l2-mono
+      mpeg2-l3-joint
+      mpeg25-l3-mono
+  TestWired [slow]
+    reader
+      Beastie_Boys_-_01_-_Now_Get_Busy
+      Chuck_D_-_11_-_No_Meaning_No_feat_Fine_Arts_Militia
+      Cornelius_-_13_-_Wataridori_2
+      DJ_Danger_Mouse_-_14_-_What_U_Sittin_On_feat_Jemini_Cee_Lo_And_Tha_Alkaholiks
+      DJ_Dolores_-_15_-_Oslodum_2004
+      Dan_the_Automator_-_07_-_Relaxation_Spa_Treatment
+      David_Byrne_-_02_-_My_Fair_Lady
+      Gilberto_Gil_-_06_-_Oslodum
+      Le_Tigre_-_09_-_Fake_French
+      Matmos_-_16_-_Action_at_a_Distance
+      My_Morning_Jacket_-_04_-_One_Big_Holiday
+      Paul_Westerberg_-_10_-_Looking_Up_in_Heaven
+      Spoon_-_05_-_Revenge
+      The_Rapture_-_12_-_Sister_Saviour_Blackstrobe_Remix
+      Thievery_Corporation_-_08_-_DC_3000
+      Zap_Mama_-_03_-_Wadidyusay
+github.com/DEADBA5E/DEADBEA7/internal/audio/resample
+  TestDecodeRate
+    rates
+      11025
+      22050
+      32000
+      44100
+      48000
+      8000
+      88200
+      96000
+  TestFilter
+    app [slow]
+      dumps
+    more-tables [slow]
+      176400-44100
+      192000-48000
+      24000-48000
+      32000-48000
+      44100-48000
+      48000-44100
+      64000-48000
+      88200-44100
+      96000-48000
+    tables
+      22050-44100
+      8000-16000
+  TestTrack
+    downsampling [slow]
+      192000-48000
+      64000-48000
+      96000-48000
+    upsampling
+      22050-44100
+      8000-16000
 github.com/DEADBA5E/DEADBEA7/internal/fp
   TestExhaustive
     float32 [slow]
