@@ -1,0 +1,30 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "3824f73a6aedfb5c321c924de0d5cc6cba83126f",
+  "cost_usd": 2.3273995999999997,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/analyze.go",
+      "line": 31,
+      "message": "`deadbea7 analyze` (and `compare`) with no FILE arguments prints nothing and exits 0. A missing argument looks like success, which can hide mistakes in scripts. It should return the usage error.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 24,
+      "message": "Each subcommand uses flag.ContinueOnError, so `deadbea7 analyze -h` prints the flag help and then prints `deadbea7: flag: help requested`, exiting 1. It should treat flag.ErrHelp as a clean exit.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/analyze.go",
+      "line": 66,
+      "message": "When one backend fails, compare reports only the error. It doesn't say whether the go or the rekordbox backend failed, which matters for a tool whose job is to tell the two apart. It should wrap the error with the backend name.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit rewrites the README around analyzing one file and points AGENTS.md at the specs and goldens. The cumulative diff adds the analyze API, the deadbea7 command and the masterdb-based corpus scoring. The README's examples match the code and goldens: the BPM range defaults, the field order, and the phrase, key and cue meanings. I found nothing blocking; the change is safe.",
+  "tree": "edb714ed074f6ca6a338113129822033a24dc229",
+  "version": 1
+}
