@@ -302,14 +302,19 @@ github.com/DEADBA5E/DEADBEA7/backend_test
       devel
       dirty
       hit
+      unidentified-assets
       version
     cancel
+      beats
+      key
+      loudness
     decoder
     error
     keys
     mixed
     stages
     unimplemented
+    unwritable-cache
 github.com/DEADBA5E/DEADBEA7/beat/ba2
   TestAnalyzer
     click

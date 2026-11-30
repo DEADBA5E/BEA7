@@ -177,7 +177,9 @@ file, so all of them analyze the same bits whoever decoded:
   decoder);
 - everything else on `def`.
 
-It checks every needed call against `Info.Calls` before decoding. The decode happens lazily, into
+It checks every needed call against `Info.Calls` before decoding. The first stage to fail
+cancels the others, and its error is the one reported. Cache writes are best effort: a cache that
+can't be written doesn't fail the analysis. The decode happens lazily, into
 a fresh temp directory that is removed after the analysis, and every backend that touched the
 `Audio` gets `Release`. The order matches `pipeline.Engine.Analyze`: waveform and loudness from the
 start, beats, then key alongside phrase, then cues. Phrases are analyzed when cues are wanted, even
@@ -204,11 +206,12 @@ Values are gob files under `<user cache>/deadbea7/stages/`. They hold no pointer
 explicit, because gob drops zero values: key code 0 and an all-zero loudness must come back as
 values, not as absent. A track whose stages are all cached is not decoded.
 
-Results of development builds are never cached: version empty, starting with `(devel)` or
-containing `+dirty`, because their code changes without their version changing. The `go`
+Results of development builds are never cached: version empty or containing `(devel)` or
+`+dirty`, because their code changes without their version changing. The `go`
 backend's version ends in ` assets <id>`, where `assets.Pack.ID` hashes each pinned asset file's
 name, size and modification time. A different or upgraded rekordbox install or asset export
-therefore misses the cache. The module version is DEADBEA7's own, looked up in the running
+therefore misses the cache, and assets that can't be identified (` assets (devel) unidentified`)
+are never cached. The module version is DEADBEA7's own, looked up in the running
 program's build info, so a program that uses `analyze` as a library also misses the cache when it
 upgrades DEADBEA7. A `replace` by a local path counts as a development build.
 

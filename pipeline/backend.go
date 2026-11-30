@@ -42,15 +42,24 @@ func (b engineBackend) engine() (*Engine, error) {
 func (b engineBackend) Info(context.Context) (*backend.Info, error) {
 	v := "(devel) custom engine"
 	if b.e == nil {
-		v = moduleVersion()
-		if p, err := assets.Open(); err == nil {
-			if id, err := p.ID(); err == nil {
-				v += " assets " + id
-			}
-		}
+		v = moduleVersion() + " assets " + assetID()
 	}
 	return &backend.Info{Calls: append([]backend.Stage{backend.Decode}, backend.AllStages...), Name: "go", Stages: backend.AllStages,
 		Version: v}, nil
+}
+
+// ! assetID names the rekordbox assets in the version; assets that can't be identified make the
+// ! version a development one, so results computed from them are never cached.
+func assetID() string {
+	p, err := assets.Open()
+	if err != nil {
+		return "(devel) unidentified"
+	}
+	id, err := p.ID()
+	if err != nil {
+		return "(devel) unidentified"
+	}
+	return id
 }
 
 const modulePath = "github.com/DEADBA5E/DEADBEA7"

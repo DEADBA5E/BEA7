@@ -112,6 +112,8 @@ type composedRun struct {
 	ctx      context.Context
 	dir      string
 	err      error
+	failMu   sync.Mutex
+	failed   error
 	hash     string
 	hashErr  error
 	hashOnce sync.Once
@@ -177,6 +179,14 @@ func (run *composedRun) fileHash() (string, error) {
 }
 
 func stage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, error), inputs ...any) (T, error) {
+	v, err := runStage(run, s, call, inputs)
+	if err != nil {
+		run.fail(errors.Wrap(err, s.String()))
+	}
+	return v, err
+}
+
+func runStage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, error), inputs []any) (T, error) {
 	var zero T
 	b := run.c.backend(s)
 	key, err := run.cacheKey(b, s, inputs)
@@ -195,14 +205,23 @@ func stage[T any](run *composedRun, s Stage, call func(Stager, *Audio) (T, error
 	run.uses(st)
 	v, err := call(st, a)
 	if err != nil {
-		return zero, errors.Wrap(err, s.String())
+		return zero, err
 	}
 	if key != "" {
-		if err := run.c.cache.put(key, struct{ V T }{v}); err != nil {
-			return zero, err
-		}
+		run.c.cache.put(key, struct{ V T }{v})
 	}
 	return v, nil
+}
+
+// ! fail keeps the first stage failure and cancels the other stages: their errors, which follow
+// ! from the cancellation, are not reported.
+func (run *composedRun) fail(err error) {
+	run.failMu.Lock()
+	defer run.failMu.Unlock()
+	if run.failed == nil {
+		run.failed = err
+		run.cancel()
+	}
 }
 
 func (run *composedRun) cacheKey(b Backend, s Stage, inputs []any) (string, error) {
@@ -232,75 +251,63 @@ func (run *composedRun) cacheKey(b Backend, s Stage, inputs []any) (string, erro
 
 func (run *composedRun) analyze(r *Request) (*Result, error) {
 	var wg sync.WaitGroup
-	var waveErr, loudErr, keyErr error
 	out := &Result{}
 	if r.Wants(Waveform) {
 		wg.Go(func() {
-			out.Waveform, waveErr = stage(run, Waveform, func(st Stager, a *Audio) (map[string][]byte, error) {
-				return st.Waveform(run.ctx, a)
-			})
+			out.Waveform, _ = stage(run, Waveform, func(st Stager, a *Audio) (map[string][]byte, error) { return st.Waveform(run.ctx, a) })
 		})
 	}
 	if r.Wants(Loudness) {
 		wg.Go(func() {
-			var l opt[loudness.Result]
-			l, loudErr = stage(run, Loudness, func(st Stager, a *Audio) (opt[loudness.Result], error) {
+			l, _ := stage(run, Loudness, func(st Stager, a *Audio) (opt[loudness.Result], error) {
 				r, err := st.Loudness(run.ctx, a)
 				return some(r), err
 			})
 			out.Loudness = l.ptr()
 		})
 	}
-	gv, err := stage(run, Beats, func(st Stager, a *Audio) (Grid, error) {
+	if gv, err := stage(run, Beats, func(st Stager, a *Audio) (Grid, error) {
 		g, err := st.Beats(run.ctx, a, r.BPMRange)
 		if err != nil || g == nil {
 			return Grid{}, err
 		}
 		return *g, nil
-	}, r.BPMRange)
-	if err != nil {
-		run.cancel()
-		wg.Wait()
-		return nil, err
-	}
-	g := &gv
-	out.BPM, out.Beats = g.BPM, g.Beats
-	if r.Wants(Key) {
-		wg.Go(func() {
-			var k opt[int]
-			k, keyErr = stage(run, Key, func(st Stager, a *Audio) (opt[int], error) {
-				k, err := st.Key(run.ctx, a, g)
-				return some(k), err
-			}, g)
-			out.Key = k.ptr()
-		})
-	}
-	if err = run.structure(r, g, out); err != nil {
-		run.cancel()
-		wg.Wait()
-		return nil, err
+	}, r.BPMRange); err == nil {
+		g := &gv
+		out.BPM, out.Beats = g.BPM, g.Beats
+		if r.Wants(Key) {
+			wg.Go(func() {
+				k, _ := stage(run, Key, func(st Stager, a *Audio) (opt[int], error) {
+					k, err := st.Key(run.ctx, a, g)
+					return some(k), err
+				}, g)
+				out.Key = k.ptr()
+			})
+		}
+		run.structure(r, g, out)
 	}
 	wg.Wait()
-	return out, errors.Join(keyErr, waveErr, loudErr)
+	if run.failed != nil {
+		return nil, run.failed
+	}
+	return out, nil
 }
 
-func (run *composedRun) structure(r *Request, g *Grid, out *Result) error {
+func (run *composedRun) structure(r *Request, g *Grid, out *Result) {
 	if !r.Wants(Phrase) && !r.Wants(Cues) {
-		return nil
+		return
 	}
 	pssi, err := stage(run, Phrase, func(st Stager, a *Audio) ([]byte, error) { return st.Phrase(run.ctx, a, g, r.PriorKey) }, g,
 		r.PriorKey)
 	if err != nil {
-		return err
+		return
 	}
 	if r.Wants(Phrase) {
 		out.PSSI = pssi
 	}
-	if !r.Wants(Cues) || pssi == nil {
-		return nil
+	if r.Wants(Cues) && pssi != nil {
+		out.Cues, _ = stage(run, Cues, func(st Stager, a *Audio) ([]Cue, error) { return st.Cues(run.ctx, a, g, pssi) }, g, pssi)
 	}
-	out.Cues, err = stage(run, Cues, func(st Stager, a *Audio) ([]Cue, error) { return st.Cues(run.ctx, a, g, pssi) }, g, pssi)
-	return err
 }
 
 const cacheFormat = "deadbea7-stage-cache-3"
@@ -355,7 +362,7 @@ func (o opt[T]) ptr() *T {
 // ! Cacheable reports whether results of a backend at this version may be cached: development
 // ! builds (no version, "(devel)", "+dirty") change without their version changing.
 func Cacheable(version string) bool {
-	return version != "" && !strings.HasPrefix(version, "(devel)") && !strings.Contains(version, "+dirty")
+	return version != "" && !strings.Contains(version, "(devel)") && !strings.Contains(version, "+dirty")
 }
 
 type Cache struct{ Dir string }
@@ -379,14 +386,16 @@ func (c *Cache) get(key string, v any) bool {
 	return gob.NewDecoder(f).Decode(v) == nil
 }
 
-func (c *Cache) put(key string, v any) error {
+// ! put is best effort: a cache that can't be written (read-only, full) must not fail an analysis
+// ! that succeeds without it.
+func (c *Cache) put(key string, v any) {
 	p := c.path(key)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return errors.Wrap(err, "backend: cache")
+	if os.MkdirAll(filepath.Dir(p), 0o755) != nil {
+		return
 	}
 	f, err := os.CreateTemp(filepath.Dir(p), key+".*")
 	if err != nil {
-		return errors.Wrap(err, "backend: cache")
+		return
 	}
 	err = gob.NewEncoder(f).Encode(v)
 	if cerr := f.Close(); err == nil {
@@ -397,7 +406,5 @@ func (c *Cache) put(key string, v any) error {
 	}
 	if err != nil {
 		os.Remove(f.Name())
-		return errors.Wrap(err, "backend: cache")
 	}
-	return nil
 }

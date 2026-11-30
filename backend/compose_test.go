@@ -210,20 +210,40 @@ func TestCompose(t *testing.T) {
 		}
 	})
 	t.Run("cancel", func(t *testing.T) {
-		a := newFake(1, "1")
-		a.block, a.failing = true, backend.Beats
-		done := make(chan error, 1)
-		go func() {
-			_, err := backend.Compose(a, nil, nil).Analyze(ctx, all(track(t)))
-			done <- err
-		}()
-		select {
-		case err := <-done:
-			if err == nil || !strings.Contains(err.Error(), "beats: stage failed") || strings.Contains(err.Error(), "canceled") {
-				t.Errorf("error %v, want only the beat stage's", err)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("a failed beat stage left the waveform running")
+		for _, tc := range []struct {
+			failing backend.Stage
+			name    string
+		}{
+			{backend.Beats, "beats"},
+			{backend.Key, "key"},
+			{backend.Loudness, "loudness"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				a := newFake(1, "1")
+				a.block, a.failing = true, tc.failing
+				done := make(chan error, 1)
+				go func() {
+					_, err := backend.Compose(a, nil, nil).Analyze(ctx, all(track(t)))
+					done <- err
+				}()
+				select {
+				case err := <-done:
+					if want := tc.name + ": stage failed"; err == nil || err.Error() != want {
+						t.Errorf("error %v, want only %q", err, want)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("a failed stage left the waveform running")
+				}
+			})
+		}
+	})
+	t.Run("unwritable-cache", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(dir, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := backend.Compose(newFake(1, "1"), nil, &backend.Cache{Dir: dir}).Analyze(ctx, all(track(t))); err != nil {
+			t.Errorf("error %v; a cache that can't be written must not fail the analysis", err)
 		}
 	})
 	t.Run("keys", func(t *testing.T) {
@@ -263,6 +283,7 @@ func TestCompose(t *testing.T) {
 			{"audio", "", 1, "version", "2"},
 			{"audio", "", 1, "dirty", "1.0.0+dirty assets 1a2b3c"},
 			{"audio", "", 1, "devel", "(devel) assets 1a2b3c"},
+			{"audio", "", 1, "unidentified-assets", "v1.0.0 assets (devel) unidentified"},
 			{"audio", "2", 1, "decoder", "1"},
 			{"other audio", "", 1, "audio", "1"},
 		} {
