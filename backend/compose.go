@@ -97,6 +97,9 @@ func (c *composed) Analyze(ctx context.Context, r *Request) (*Result, error) {
 		rr.BPMRange = 1
 		r = &rr
 	}
+	if r.BPMRange < 1 || r.BPMRange > 10 {
+		return nil, errors.Newf("backend: BPM range index %d, want 1..10", r.BPMRange)
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	run := &composedRun{c: c, cancel: cancel, ctx: ctx, path: r.Path}

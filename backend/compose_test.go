@@ -194,6 +194,12 @@ func TestCompose(t *testing.T) {
 			t.Errorf("result %+v, %d phrase calls; want only cues, placed on phrases that are not returned", r, a.called("phrase"))
 		}
 	})
+	t.Run("bpm-range", func(t *testing.T) {
+		a := newFake(1, "1")
+		if _, err := backend.Compose(a, nil, nil).Analyze(ctx, &backend.Request{BPMRange: 11, Path: track(t)}); err == nil || a.called("decode") != 0 {
+			t.Errorf("error %v after %d decodes; want the range rejected before decoding", err, a.called("decode"))
+		}
+	})
 	t.Run("unimplemented", func(t *testing.T) {
 		a, b := newFake(1, "1"), newFake(2, "1", backend.Beats)
 		_, err := backend.Compose(a, map[backend.Stage]backend.Backend{backend.Key: b}, nil).Analyze(ctx, all(track(t)))

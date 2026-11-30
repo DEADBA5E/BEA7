@@ -296,6 +296,7 @@ github.com/DEADBA5E/DEADBEA7/backend/plugin_test
       unimplemented
 github.com/DEADBA5E/DEADBEA7/backend_test
   TestCompose
+    bpm-range
     cache
       audio
       decoder
@@ -1712,6 +1713,7 @@ github.com/DEADBA5E/DEADBEA7/pipeline
       cancelled
       kept
       released
+    released-bound
   TestVersion
     module
       absent

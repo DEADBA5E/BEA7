@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -49,6 +50,15 @@ func TestStageCalls(t *testing.T) {
 					t.Errorf("error %v, want the BPM range rejected", err)
 				}
 			})
+		}
+	})
+	t.Run("released-bound", func(t *testing.T) {
+		b := DefaultBackend().(engineBackend)
+		for i := range 3 * recentReleases {
+			b.Release(context.Background(), &backend.Audio{PCM: fmt.Sprintf("/t/%d.pcm", i)})
+		}
+		if len(b.audio.gone) != recentReleases || len(b.audio.order) != recentReleases || !b.audio.gone[fmt.Sprintf("/t/%d.pcm", 3*recentReleases-1)] {
+			t.Errorf("%d released paths remembered (%d in order), want the last %d", len(b.audio.gone), len(b.audio.order), recentReleases)
 		}
 	})
 	t.Run("release", func(t *testing.T) {

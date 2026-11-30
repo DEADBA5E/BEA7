@@ -129,10 +129,15 @@ func (engineBackend) Close() error { return nil }
 // ! audioCache keeps the tracks this backend decoded or read, by PCM path, until Release, so the
 // ! stage calls of one analysis decode and read once.
 type audioCache struct {
-	gone map[string]bool
-	m    map[string]*Decoded
-	mu   sync.Mutex
+	gone  map[string]bool
+	m     map[string]*Decoded
+	mu    sync.Mutex
+	order []string
 }
+
+// ! recentReleases bounds the released paths remembered against late reads: those come from calls
+// ! cancelled at most moments before the Release, and every track gets a new path.
+const recentReleases = 64
 
 func newAudioCache() *audioCache {
 	return &audioCache{gone: map[string]bool{}, m: map[string]*Decoded{}}
@@ -193,7 +198,14 @@ func (b engineBackend) Release(_ context.Context, a *backend.Audio) error {
 	b.audio.mu.Lock()
 	defer b.audio.mu.Unlock()
 	delete(b.audio.m, a.PCM)
-	b.audio.gone[a.PCM] = true
+	if !b.audio.gone[a.PCM] {
+		b.audio.gone[a.PCM] = true
+		b.audio.order = append(b.audio.order, a.PCM)
+	}
+	if len(b.audio.order) > recentReleases {
+		delete(b.audio.gone, b.audio.order[0])
+		b.audio.order = b.audio.order[1:]
+	}
 	return nil
 }
 
