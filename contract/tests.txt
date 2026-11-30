@@ -18,11 +18,13 @@ github.com/DEADBA5E/DEADBEA7/analyze_test
       bpm
       cue
       key
+      loudness
       mood
       no-key
       no-phrase
       same
       tags
+      waveform
   TestFile
     backend
   TestJSON
@@ -1260,6 +1262,25 @@ github.com/DEADBA5E/DEADBEA7/fp
       one
       pi
       subnormal
+  TestLog
+    bits
+      +inf
+      1e-7
+      3.9
+      below-one
+      e
+      half
+      max
+      min-subnormal
+      nan
+      near-one
+      negative
+      one
+      subnormal
+      two
+      zero
+    digest
+    full-digest [slow]
   TestLogfExceptions
     table
       count
@@ -1450,6 +1471,59 @@ github.com/DEADBA5E/DEADBEA7/key
       75837571
       76160460
       79570927
+github.com/DEADBA5E/DEADBEA7/loudness
+  TestKWeighting
+    bits
+      44100
+      48000
+    bs1770
+      48000
+    unsupported
+github.com/DEADBA5E/DEADBEA7/loudness_test
+  TestAnalyze
+    edge
+      empty
+      lengths
+      noise
+      rate
+      silence
+      under-400ms
+    mono
+    synthetic [slow]
+      loud-48000
+      mono-48000
+      quiet-44100
+      stereo-44100
+  TestDumpSynth
+    dump
+  TestLibrary
+    master-db [slow]
+  TestStride
+    cases
+      30s
+      48k
+      5min
+      cap
+      short
+  TestWired
+    fullh [slow]
+      Beastie_Boys_-_01_-_Now_Get_Busy.mp3
+      Chuck_D_-_11_-_No_Meaning_No_feat_Fine_Arts_Militia.mp3
+      Cornelius_-_13_-_Wataridori_2.mp3
+      DJ_Danger_Mouse_-_14_-_What_U_Sittin_On_feat_Jemini_Cee_Lo_And_Tha_Alkaholiks.mp3
+      DJ_Dolores_-_15_-_Oslodum_2004.mp3
+      Dan_the_Automator_-_07_-_Relaxation_Spa_Treatment.mp3
+      David_Byrne_-_02_-_My_Fair_Lady.mp3
+      Gilberto_Gil_-_06_-_Oslodum.mp3
+      Le_Tigre_-_09_-_Fake_French.mp3
+      Matmos_-_16_-_Action_at_a_Distance.mp3
+      My_Morning_Jacket_-_04_-_One_Big_Holiday.mp3
+      Paul_Westerberg_-_10_-_Looking_Up_in_Heaven.mp3
+      Spoon_-_05_-_Revenge.mp3
+      The_Rapture_-_12_-_Sister_Saviour_Blackstrobe_Remix.mp3
+      Thievery_Corporation_-_08_-_DC_3000.mp3
+      Zap_Mama_-_03_-_Wadidyusay.mp3
+    golden
 github.com/DEADBA5E/DEADBEA7/phrase
   TestAnalyze
     errors

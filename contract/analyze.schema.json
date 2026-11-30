@@ -74,6 +74,40 @@
       ],
       "type": "object"
     },
+    "loudness": {
+      "additionalProperties": false,
+      "description": "loudness and auto gain (master.db djmdMixerParam)",
+      "properties": {
+        "auto_gain_db": {
+          "description": "auto gain in dB: -10 minus the integrated loudness",
+          "type": "number"
+        },
+        "gain": {
+          "description": "linear auto gain as rekordbox stores it (float32, 10^(auto_gain_db/20))",
+          "type": "number"
+        },
+        "lufs": {
+          "description": "integrated loudness (EBU R128, rekordbox's block sampling)",
+          "type": "number"
+        },
+        "peak": {
+          "description": "sample peak as rekordbox stores it (float32)",
+          "type": "number"
+        },
+        "sample_peak": {
+          "description": "sample peak, full scale 1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "auto_gain_db",
+        "gain",
+        "lufs",
+        "peak",
+        "sample_peak"
+      ],
+      "type": "object"
+    },
     "path": {
       "description": "the analyzed file",
       "type": "string"
@@ -133,6 +167,46 @@
     "pssi": {
       "contentEncoding": "base64",
       "description": "ANLZ PSSI tag",
+      "type": "string"
+    },
+    "pwav": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWAV tag: mono waveform preview, 400 columns",
+      "type": "string"
+    },
+    "pwv2": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV2 tag: tiny mono waveform preview, 100 columns",
+      "type": "string"
+    },
+    "pwv3": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV3 tag: mono waveform detail, 150 columns per second",
+      "type": "string"
+    },
+    "pwv4": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV4 tag: colour waveform preview, 1200 columns",
+      "type": "string"
+    },
+    "pwv5": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV5 tag: colour waveform detail",
+      "type": "string"
+    },
+    "pwv6": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV6 tag: 3-band waveform preview, 1200 columns",
+      "type": "string"
+    },
+    "pwv7": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWV7 tag: 3-band waveform detail",
+      "type": "string"
+    },
+    "pwvc": {
+      "contentEncoding": "base64",
+      "description": "ANLZ PWVC tag: 3-band waveform normalization",
       "type": "string"
     }
   },
