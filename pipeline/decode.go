@@ -3,6 +3,7 @@ package pipeline
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/cockroachdb/errors"
 	mflac "github.com/mewkiz/flac"
@@ -12,6 +13,7 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/audio/mp3"
 	"github.com/DEADBA5E/DEADBEA7/audio/mpg123"
 	"github.com/DEADBA5E/DEADBEA7/audio/resample"
+	"github.com/DEADBA5E/DEADBEA7/cue"
 )
 
 var ErrFormat = errors.New("pipeline: unsupported format (MP3, FLAC, M4A/MP4)")
@@ -25,6 +27,14 @@ type PCM struct {
 type Decoded struct {
 	Legacy PCM
 	ML     PCM
+
+	fedL, fedR []float32
+	fedOnce    sync.Once
+}
+
+func (d *Decoded) Fed() (L, R []float32) {
+	d.fedOnce.Do(func() { d.fedL, d.fedR = cue.Fed(d.Legacy.L), cue.Fed(d.Legacy.R) })
+	return d.fedL, d.fedR
 }
 
 // ! The two readers of one analysis (doc/spec/13-aac.md §6): Legacy is CBeatAnalyzeThread's

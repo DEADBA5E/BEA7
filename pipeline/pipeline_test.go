@@ -20,7 +20,7 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
 )
 
-func engine(t *testing.T) *Engine {
+func engine(t testing.TB) *Engine {
 	t.Helper()
 	e, err := Default()
 	if errors.Is(err, assets.ErrNoAssets) {
@@ -167,4 +167,39 @@ func TestDecode(t *testing.T) {
 			})
 		}
 	})
+}
+
+func BenchmarkStages(b *testing.B) {
+	e := engine(b)
+	g, _ := golden.WiredTrack("15495181")
+	path := fixture.WiredPath(b, g)
+	ctx := context.Background()
+	d, err := e.Decoder.Decode(ctx, path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	r, err := e.Analyze(ctx, path, d, Options{})
+	if err != nil {
+		b.Fatal(err)
+	}
+	stages := []struct {
+		name string
+		run  func() error
+	}{
+		{"decode", func() error { _, err := e.Decoder.Decode(ctx, path); return err }},
+		{"beats", func() error { _, err := e.Beat.Beats(ctx, d); return err }},
+		{"key", func() error { _, err := e.Key.Key(ctx, d, r.Beats, r.BPM); return err }},
+		{"phrase", func() error { _, err := e.Phrase.Phrase(ctx, d, r.Beats, r.BPM, 0); return err }},
+		{"cue", func() error { _, err := e.Cue.Cues(ctx, path, d, r.Beats, r.Phrase); return err }},
+		{"file", func() error { _, err := e.File(ctx, path, Options{}); return err }},
+	}
+	for _, s := range stages {
+		b.Run(s.name, func(b *testing.B) {
+			for b.Loop() {
+				if err := s.run(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }
