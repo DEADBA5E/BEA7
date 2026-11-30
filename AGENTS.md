@@ -2,7 +2,7 @@
 
 DEADBEA7 reproduces rekordbox 7.2.14's track analysis (beat grid, BPM, key, phrase, auto cue) bit for bit. The `analyze` package has two backends with the same result type: `go`, pure Go and the default, and `rekordbox`, which runs the installed app's own code headlessly (macOS arm64 only) for comparison.
 
-Port code from the proof of concept at https://github.com/DEADBA5E/DEADBEA7-v0 (its `re/spec/` documents every stage), one vertical slice at a time, checked against rekordbox's output and the v0 binary.
+Every stage is documented in `doc/spec/` (start at `00-overview.md`). Changes must keep both backends matching the goldens in `internal/golden` exactly.
 
 Never commit rekordbox binaries, model weights, decompiled code or audio. Tests that need them skip with a reason when they're missing; run the full `god test` on a Mac with rekordbox installed before pushing.
 
