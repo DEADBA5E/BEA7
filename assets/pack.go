@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -77,6 +79,20 @@ func OpenApp(app string) (*Pack, error) {
 		return nil, errors.Mark(errors.Wrap(err, "assets"), ErrNoAssets)
 	}
 	return &Pack{FS: &appFS{app: app}, Source: "app:" + app}, nil
+}
+
+// ! ID identifies the pack's contents cheaply, by each pinned file's size and modification time, so
+// ! results computed from one install or export are not reused for another.
+func (p *Pack) ID() (string, error) {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(Pinned)) {
+		fi, err := fs.Stat(p.FS, name)
+		if err != nil {
+			return "", errors.Wrap(err, "assets")
+		}
+		fmt.Fprintf(h, "%s %d %d\n", name, fi.Size(), fi.ModTime().UnixNano())
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12], nil
 }
 
 func (p *Pack) Tables() (*Tables, error) {
@@ -184,6 +200,16 @@ func (a *appFS) real(name string) (string, bool) {
 		return path.Join(a.app, "Contents/Resources/models", name), true
 	}
 	return "", false
+}
+
+func (a *appFS) Stat(name string) (fs.FileInfo, error) {
+	if name == TablesFile {
+		return os.Stat(path.Join(a.app, "Contents/MacOS/rekordbox"))
+	}
+	if p, ok := a.real(name); ok {
+		return os.Stat(p)
+	}
+	return nil, &fs.PathError{Err: fs.ErrNotExist, Op: "stat", Path: name}
 }
 
 func (a *appFS) Open(name string) (fs.File, error) {

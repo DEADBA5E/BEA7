@@ -1,0 +1,185 @@
+// The deadbea7 analysis backend protocol, version 1 (doc/spec/18-backends.md).
+//
+// A backend is an executable named deadbea7-backend-<name> that serves this service with
+// hashicorp/go-plugin: it checks the magic cookie DEADBEA7_BACKEND in its environment, listens on
+// a local socket and prints the go-plugin handshake line "1|1|unix|<socket>|grpc" on stdout.
+// The host keeps one process per backend and sends it concurrent calls.
+//
+// Fixed-point values follow rekordbox: BPM is BPM*100, positions are ms plus a 0..999 µs remainder.
+// Changes must stay wire-compatible: add fields and RPCs, never renumber or reuse them.
+syntax = "proto3";
+
+package deadbea7.backend.v1;
+
+option go_package = "github.com/DEADBA5E/DEADBEA7/backend/plugin/pb";
+
+service Backend {
+  // Describes the backend; the host calls it once after starting the process.
+  rpc Info(InfoRequest) returns (InfoResponse);
+  // Analyzes one whole track. Cancelling the call cancels the analysis.
+  rpc Analyze(AnalyzeRequest) returns (AnalyzeResponse);
+
+  // Per-stage calls, listed in InfoResponse.calls; the others answer UNIMPLEMENTED. The host
+  // decodes once with one backend's Decode and passes the Audio to any backend's stage calls, with
+  // the upstream results each stage needs. Release ends an Audio's use by this backend.
+  rpc Decode(DecodeRequest) returns (Audio);
+  rpc Beats(BeatsRequest) returns (Grid);
+  rpc Key(KeyRequest) returns (KeyResponse);
+  rpc Phrase(PhraseRequest) returns (PhraseResponse);
+  rpc Cues(CuesRequest) returns (CuesResponse);
+  rpc Waveform(AudioRequest) returns (WaveformResponse);
+  rpc Loudness(AudioRequest) returns (LoudnessResponse);
+  rpc Release(AudioRequest) returns (ReleaseResponse);
+}
+
+enum Stage {
+  STAGE_UNSPECIFIED = 0;
+  STAGE_BEATS = 1;
+  STAGE_KEY = 2;
+  STAGE_PHRASE = 3;
+  STAGE_CUES = 4;
+  STAGE_WAVEFORM = 5;
+  STAGE_LOUDNESS = 6;
+  // Only in InfoResponse.calls: the backend implements Decode.
+  STAGE_DECODE = 7;
+}
+
+message InfoRequest {}
+
+message InfoResponse {
+  // The name the host knows the backend by, the <name> of its executable.
+  string name = 1;
+  // The backend's own version, for example the rekordbox build it runs.
+  string version = 2;
+  // The stages it can analyze. STAGE_BEATS is required.
+  repeated Stage stages = 3;
+  // The per-stage calls it implements.
+  repeated Stage calls = 4;
+}
+
+message AnalyzeRequest {
+  // Absolute path of the audio file on the host's file system.
+  string path = 1;
+  // Stages to analyze. The beat grid is always analyzed; a backend may return stages it was not
+  // asked for and the host drops them.
+  repeated Stage stages = 2;
+  // rekordbox's BPM range setting, 1 (70-180) to 10 (128-255).
+  int32 bpm_range = 3;
+  // The key code the track had before analysis, which rekordbox writes into PSSI.
+  int32 prior_key = 4;
+}
+
+message AnalyzeResponse {
+  // BPM*100 as rekordbox's database stores it.
+  int32 bpm = 1;
+  repeated Beat beats = 2;
+  // rekordbox key code 0..23, absent when the key was not analyzed.
+  optional int32 key = 3;
+  // The ANLZ PSSI tag, empty when the phrases were not analyzed.
+  bytes pssi = 4;
+  repeated Cue cues = 5;
+  // Whole ANLZ waveform tags keyed by name: PWAV, PWV2..PWV7, PWVC.
+  map<string, bytes> waveform = 6;
+  Loudness loudness = 7;
+}
+
+message Beat {
+  // Beat in bar, 1..4.
+  uint32 num = 1;
+  // BPM*100 at this beat.
+  uint32 bpm = 2;
+  uint32 ms = 3;
+  // µs past ms, 0..999.
+  uint32 frac = 4;
+}
+
+// An auto cue as a djmdCue row.
+message Cue {
+  int32 in_frame = 1;
+  int32 in_mpeg_abs = 2;
+  int32 in_mpeg_frame = 3;
+  int32 in_msec = 4;
+  // Hot cue slot: 1, 2, 3, 5 = A-D.
+  int32 kind = 5;
+}
+
+// Loudness and auto gain; gain and peak are the float32 values in master.db djmdMixerParam.
+message Loudness {
+  double auto_gain_db = 1;
+  float gain = 2;
+  double lufs = 3;
+  float peak = 4;
+  double sample_peak = 5;
+}
+
+message DecodeRequest {
+  // Absolute path of the audio file.
+  string path = 1;
+  // Directory to write the PCM file in; the host removes it after the analysis.
+  string dir = 2;
+}
+
+// A decoded track.
+message Audio {
+  // Absolute path of the PCM file, in the DEADBEA7 PCM format (doc/spec/18-backends.md): the exact
+  // float32 samples every stage of every backend analyzes.
+  string pcm = 1;
+  // Absolute path of the audio file it was decoded from.
+  string source = 2;
+}
+
+message AudioRequest {
+  Audio audio = 1;
+}
+
+message BeatsRequest {
+  Audio audio = 1;
+  int32 bpm_range = 2;
+}
+
+message Grid {
+  // BPM*100.
+  int32 bpm = 1;
+  repeated Beat beats = 2;
+}
+
+message KeyRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+}
+
+message KeyResponse {
+  optional int32 key = 1;
+}
+
+message PhraseRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+  int32 prior_key = 3;
+}
+
+message PhraseResponse {
+  // The ANLZ PSSI tag; empty when the track has no phrases.
+  bytes pssi = 1;
+}
+
+message CuesRequest {
+  Audio audio = 1;
+  Grid grid = 2;
+  // The phrases the cues are placed on (mood and each phrase's beat and kind).
+  bytes pssi = 3;
+}
+
+message CuesResponse {
+  repeated Cue cues = 1;
+}
+
+message LoudnessResponse {
+  Loudness loudness = 1;
+}
+
+message WaveformResponse {
+  map<string, bytes> waveform = 1;
+}
+
+message ReleaseResponse {}

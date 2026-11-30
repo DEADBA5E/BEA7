@@ -47,19 +47,22 @@ The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
 
 `analyze` flags:
 
-- `-backend go|rekordbox`: which backend runs the analysis (see below).
+- `-backend NAME`: which backend runs the analysis: `go`, `rekordbox` or a plugin (see below).
 - `-j N`: how many files to analyze at the same time (default 1). Output stays in argument order.
 - `-range N`: rekordbox's BPM range setting. 1 (the default) is 70-180, up to 10 = 128-255.
 - `-tags`: add the raw ANLZ tags `pqtz`, `pqt2` and `pssi`, base64-encoded.
 - `-waveform`: also analyze the waveforms and add their ANLZ tags, base64-encoded: `pwav` (mono preview, 400 columns), `pwv2` (tiny mono preview, 100 columns), `pwv3` (mono detail, 150 columns per second), `pwv4` and `pwv5` (colour preview and detail), `pwv6` and `pwv7` (3-band preview and detail) and `pwvc` (3-band normalization). These are the tags rekordbox writes to the track's `.DAT`, `.EXT` and `.2EX` files.
 - `-no-key`, `-no-phrase`, `-no-cue`, `-no-loudness`: skip those stages.
 - `-prior-key K`: the key code a re-analyzed track already had, which rekordbox writes into `PSSI`.
+- `-stage STAGE=BACKEND`: run one stage (`decode`, `beats`, `key`, `phrase`, `cues`, `waveform`, `loudness`) on another backend, on the same decoded audio. Repeatable.
+- `-cache`: keep each stage's result in your cache directory and reuse it for the same audio, backend version and inputs.
 
 ## Other commands
 
 ```sh
 deadbea7 analyze track.mp3 other.flac track.m4a   # several files, MP3, FLAC or M4A
-deadbea7 compare track.mp3                        # run both backends and report each field's match
+deadbea7 compare track.mp3                        # run two backends (-a go -b rekordbox) and report each field's match
+deadbea7 backends                                 # list the backends and plugins installed
 deadbea7 corpus -n 100                            # score against your rekordbox collection
 deadbea7 assets -out assets                       # export the weights and tables from rekordbox
 ```
@@ -76,10 +79,11 @@ fmt.Println(r.BPM, r.Key.Name, len(r.Beats), r.Cues)
 
 ## How it works
 
-The `analyze` package returns one `Result` for an audio file from either of two backends:
+The `analyze` package returns one `Result` for an audio file from a backend:
 
-- `go`: the pure-Go implementation, and the default. Runs anywhere.
-- `rekordbox`: runs the installed app's own analysis code headlessly, without its GUI or database (macOS arm64 only). Used to compare against and to test the `go` backend.
+- `go`: the pure-Go implementation, and the default. Runs anywhere, in-process.
+- `rekordbox`: runs the installed app's own analysis code headlessly, without its GUI or database (macOS arm64 only). Used to compare against and to test the `go` backend. It runs as a plugin, `deadbea7-backend-rekordbox`: `go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7-backend-rekordbox@latest`.
+- Plugins: any executable `deadbea7-backend-NAME` in `$DEADBEA7_PLUGIN_PATH`, next to `deadbea7` or on `$PATH` is the backend `NAME`. Plugins speak the gRPC protocol in [contract/backend.proto](contract/backend.proto) through [hashicorp/go-plugin](https://github.com/hashicorp/go-plugin), so they can be written in any language. A Go plugin is a `main` that calls `plugin.Serve` with a `backend.Backend`, and `backendtest.Run` checks it against the goldens. See [doc/spec/18-backends.md](doc/spec/18-backends.md).
 
 rekordbox's model weights and lookup tables are read from a local install (`/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`), from a pack exported with `deadbea7 assets` (`RB_ASSETS`), or embedded with `-tags embedassets`; this repository contains no rekordbox code, binaries or weights. [doc/spec/00-overview.md](doc/spec/00-overview.md) walks through the pipeline and links the reverse-engineering notes for every stage.
 

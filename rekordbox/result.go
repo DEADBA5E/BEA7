@@ -1,7 +1,6 @@
 package rekordbox
 
 import (
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"strconv"
@@ -201,41 +200,5 @@ func (r *Result) Phrase() (*phrase.Result, error) {
 	if r.PSSI == nil {
 		return nil, nil
 	}
-	return ParsePSSI(r.PSSI)
-}
-
-func ParsePSSI(b []byte) (*phrase.Result, error) {
-	be := binary.BigEndian
-	if len(b) < 0x20 || string(b[:4]) != "PSSI" {
-		return nil, errors.New("rekordbox: not a PSSI tag")
-	}
-	n := int(be.Uint16(b[0x10:]))
-	if int(be.Uint32(b[8:])) != len(b) || len(b) != 0x20+24*n || be.Uint32(b[12:]) != 24 {
-		return nil, errors.Newf("rekordbox: PSSI tag of %d bytes does not hold %d entries", len(b), n)
-	}
-	r := &phrase.Result{
-		EndBeat:  int(be.Uint16(b[0x1a:])),
-		Header1C: int(b[0x1c]),
-		Header1D: int(b[0x1d]),
-		Mood:     int(be.Uint16(b[0x12:])),
-		Phrases:  make([]phrase.Phrase, n),
-	}
-	for i := range r.Phrases {
-		e := b[0x20+24*i:]
-		f := func(k int) int { return int(be.Uint16(e[2*k:])) }
-		r.Phrases[i] = phrase.Phrase{
-			Aori:    f(9),
-			Beat:    f(1),
-			Beat4:   f(3),
-			FillIn:  f(10),
-			FillPos: f(11),
-			Judge:   f(5),
-			Kind:    f(2),
-			Moriage: f(4),
-			Pos16:   f(8),
-			Pos4:    f(6),
-			Pos8:    f(7),
-		}
-	}
-	return r, nil
+	return phrase.ParsePSSI(r.PSSI)
 }

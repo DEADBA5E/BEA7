@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"context"
 	"math"
+	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/cockroachdb/errors"
 
+	"github.com/DEADBA5E/DEADBEA7/backend"
+	"github.com/DEADBA5E/DEADBEA7/backend/plugin"
 	"github.com/DEADBA5E/DEADBEA7/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/key"
 	"github.com/DEADBA5E/DEADBEA7/loudness"
 	"github.com/DEADBA5E/DEADBEA7/phrase"
 	"github.com/DEADBA5E/DEADBEA7/pipeline"
-	"github.com/DEADBA5E/DEADBEA7/rekordbox"
 )
 
 type Backend string
@@ -28,12 +31,14 @@ var ErrBackend = errors.New("analyze: unknown backend")
 type Options struct {
 	BPMRange   int
 	Backend    Backend
+	Cache      *backend.Cache
 	NoCue      bool
 	NoKey      bool
 	NoLoudness bool
 	NoPhrase   bool
 	NoWaveform bool
 	PriorKey   int
+	Stages     map[backend.Stage]Backend
 }
 
 type Beat struct {
@@ -101,70 +106,120 @@ type Result struct {
 }
 
 func File(ctx context.Context, path string, o Options) (*Result, error) {
-	switch o.Backend {
-	case Go, "":
-		return goFile(ctx, path, o)
-	case Rekordbox:
-		return rekordboxFile(ctx, path, o)
+	b, err := o.backend()
+	if err != nil {
+		return nil, err
 	}
-	return nil, errors.Wrapf(ErrBackend, "%q", o.Backend)
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, errors.Wrap(err, "analyze")
+	}
+	br, err := b.Analyze(ctx, &backend.Request{BPMRange: o.BPMRange, Path: abs, PriorKey: o.PriorKey, Stages: o.stages()})
+	if err != nil {
+		return nil, err
+	}
+	return fromBackend(path, br, o)
 }
 
-func goFile(ctx context.Context, path string, o Options) (*Result, error) {
-	e, err := pipeline.Default()
-	if err != nil {
-		return nil, err
+// ! With per-stage backends or a cache, the analysis runs stage by stage (backend.Compose);
+// ! otherwise the backend analyzes the whole track in one call.
+func (o Options) backend() (backend.Backend, error) {
+	def, err := Open(o.Backend)
+	if err != nil || len(o.Stages) == 0 && o.Cache == nil {
+		return def, err
 	}
-	pr, err := e.File(ctx, path, pipeline.Options{BPMRange: o.BPMRange, NoCue: o.NoCue, NoKey: o.NoKey, NoLoudness: o.NoLoudness,
-		NoPhrase: o.NoPhrase, NoWaveform: o.NoWaveform, PriorKey: o.PriorKey})
-	if err != nil {
-		return nil, err
-	}
-	r := newResult(path, pr.BPM, pr.Beats)
-	if pr.Key != nil {
-		r.Key = &Key{Code: pr.Key.Key, Name: key.Name(pr.Key.Key)}
-	}
-	if pr.Phrase != nil {
-		r.setPhrase(pr.Phrase)
-	}
-	if pr.Waveform != nil {
-		r.setWaveform(pr.Waveform.Tags())
-	}
-	r.Loudness = newLoudness(pr.Loudness)
-	if pr.Cue != nil {
-		for _, c := range pr.Cue.Rows {
-			r.Cues = append(r.Cues, Cue{InFrame: c.InFrame, InMpegAbs: c.InMpegAbs, InMpegFrame: c.InMpegFrame, InMsec: c.InMsec, Kind: c.Kind})
+	use := map[backend.Stage]backend.Backend{}
+	for s, name := range o.Stages {
+		if use[s], err = Open(name); err != nil {
+			return nil, err
 		}
 	}
-	return r, nil
+	return backend.Compose(def, use, o.Cache), nil
 }
 
-func rekordboxFile(ctx context.Context, path string, o Options) (*Result, error) {
-	rr, err := rekordbox.Analyze(ctx, path, rekordbox.Options{BPMRange: o.BPMRange, NoCue: o.NoCue, NoKey: o.NoKey,
-		NoPhrase: o.NoPhrase, NoWave: o.NoWaveform && o.NoLoudness, PriorKey: o.PriorKey})
-	if err != nil {
-		return nil, err
+func (o Options) stages() []backend.Stage {
+	s := []backend.Stage{backend.Beats}
+	for _, st := range []struct {
+		off   bool
+		stage backend.Stage
+	}{{o.NoKey, backend.Key}, {o.NoPhrase, backend.Phrase}, {o.NoCue, backend.Cues}, {o.NoWaveform, backend.Waveform},
+		{o.NoLoudness, backend.Loudness}} {
+		if !st.off {
+			s = append(s, st.stage)
+		}
 	}
-	r := newResult(path, rr.BPM, rr.Beats)
-	if rr.Key >= 0 {
-		r.Key = &Key{Code: rr.Key, Name: key.Name(rr.Key)}
+	return s
+}
+
+var (
+	opened   = map[Backend]backend.Backend{}
+	openedMu sync.Mutex
+)
+
+// ! Open returns the backend's shared instance, starting a plugin's process on first use; Close
+// ! stops them.
+func Open(name Backend) (backend.Backend, error) {
+	if name == "" {
+		name = Go
 	}
-	p, err := rr.Phrase()
-	if err != nil {
-		return nil, err
+	openedMu.Lock()
+	defer openedMu.Unlock()
+	if b := opened[name]; b != nil {
+		return b, nil
 	}
-	if p != nil {
+	var b backend.Backend
+	if name == Go {
+		b = pipeline.DefaultBackend()
+	} else {
+		path, err := plugin.Find(string(name))
+		if err != nil {
+			return nil, errors.Mark(err, ErrBackend)
+		}
+		if b, err = plugin.Open(path); err != nil {
+			return nil, err
+		}
+	}
+	opened[name] = b
+	return b, nil
+}
+
+func Close() error {
+	openedMu.Lock()
+	defer openedMu.Unlock()
+	var errs []error
+	for name, b := range opened {
+		errs = append(errs, b.Close())
+		delete(opened, name)
+	}
+	return errors.Join(errs...)
+}
+
+func fromBackend(path string, br *backend.Result, o Options) (*Result, error) {
+	r := newResult(path, br.BPM, br.Beats)
+	if br.Key != nil && !o.NoKey {
+		if *br.Key < 0 || *br.Key > 23 {
+			return nil, errors.Newf("analyze: key code %d, want 0..23", *br.Key)
+		}
+		r.Key = &Key{Code: *br.Key, Name: key.Name(*br.Key)}
+	}
+	if br.PSSI != nil && !o.NoPhrase {
+		p, err := phrase.ParsePSSI(br.PSSI)
+		if err != nil {
+			return nil, err
+		}
 		r.setPhrase(p)
-		r.Tags.PSSI = rr.PSSI
+		r.Tags.PSSI = br.PSSI
 	}
-	for _, c := range rr.Cues {
-		r.Cues = append(r.Cues, Cue(c))
+	if !o.NoCue {
+		for _, c := range br.Cues {
+			r.Cues = append(r.Cues, Cue(c))
+		}
 	}
 	if !o.NoWaveform {
-		r.setWaveform(rr.Waveform)
+		r.setWaveform(br.Waveform)
 	}
 	if !o.NoLoudness {
-		r.Loudness = newLoudness(rr.Loudness)
+		r.Loudness = newLoudness(br.Loudness)
 	}
 	return r, nil
 }

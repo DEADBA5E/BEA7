@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/cockroachdb/errors"
 )
@@ -257,6 +258,69 @@ func TestPack(t *testing.T) {
 			}, name: "tables"},
 		} {
 			t.Run(tc.name, func(t *testing.T) { tc.check(t) })
+		}
+	})
+}
+
+func TestID(t *testing.T) {
+	export := func(t *testing.T) string {
+		dir := t.TempDir()
+		for name := range Pinned {
+			p := filepath.Join(dir, name)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+	t.Run("changes", func(t *testing.T) {
+		for _, tc := range []struct {
+			edit func(dir string) error
+			name string
+			same bool
+		}{
+			{func(string) error { return nil }, "unchanged", true},
+			{func(dir string) error {
+				return os.WriteFile(filepath.Join(dir, TablesFile), []byte("other tables"), 0o644)
+			}, "size", false},
+			{func(dir string) error {
+				p := filepath.Join(dir, "model8/saved_model.pb")
+				fi, err := os.Stat(p)
+				if err != nil {
+					return err
+				}
+				return os.Chtimes(p, fi.ModTime(), fi.ModTime().Add(time.Hour))
+			}, "modified", false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				dir := export(t)
+				before, err := OpenDir(dir).ID()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := tc.edit(dir); err != nil {
+					t.Fatal(err)
+				}
+				after, err := OpenDir(dir).ID()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if (before == after) != tc.same {
+					t.Errorf("ID %s before, %s after; want same %v", before, after, tc.same)
+				}
+			})
+		}
+	})
+	t.Run("missing", func(t *testing.T) {
+		dir := export(t)
+		if err := os.Remove(filepath.Join(dir, TablesFile)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := OpenDir(dir).ID(); err == nil {
+			t.Error("identified a pack without its tables")
 		}
 	})
 }

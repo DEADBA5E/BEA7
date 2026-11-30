@@ -36,6 +36,9 @@ github.com/DEADBA5E/DEADBEA7/analyze_test
     beats-only
       go
       rekordbox
+  TestStages
+    mixed [slow]
+    unknown-backend
   TestWired [slow]
     compare
       110014017
@@ -66,6 +69,12 @@ github.com/DEADBA5E/DEADBEA7/anlz
       duplicate
       later
 github.com/DEADBA5E/DEADBEA7/assets
+  TestID
+    changes
+      modified
+      size
+      unchanged
+    missing
   TestPack
     app-paths
       cue
@@ -252,6 +261,62 @@ github.com/DEADBA5E/DEADBEA7/audio/resample
     upsampling
       22050-44100
       8000-16000
+github.com/DEADBA5E/DEADBEA7/backend/backendtest_test
+  TestConformance
+    go
+    go-plugin [slow]
+    mixed [slow]
+    rekordbox-plugin [slow]
+github.com/DEADBA5E/DEADBEA7/backend/plugin_test
+  TestFind
+    find
+      absent
+      empty
+      found
+      not-executable
+      path
+    list
+  TestPlugin
+    analyze
+      cancel
+      concurrent
+      empty
+      error
+      request
+      result
+    info
+    stages
+      beats
+      cues
+      decode
+      key
+      loudness
+      phrase
+      release
+      unimplemented
+github.com/DEADBA5E/DEADBEA7/backend_test
+  TestCompose
+    bpm-range
+    cache
+      audio
+      decoder
+      devel
+      dirty
+      hit
+      unidentified-assets
+      version
+    cancel
+      beats
+      decode
+      key
+      loudness
+    decoder
+    error
+    keys
+    mixed
+    stages
+    unimplemented
+    unwritable-cache
 github.com/DEADBA5E/DEADBEA7/beat/ba2
   TestAnalyzer
     click
@@ -1622,6 +1687,15 @@ github.com/DEADBA5E/DEADBEA7/phrase
       75837571
       76160460
       79570927
+github.com/DEADBA5E/DEADBEA7/phrase_test
+  TestPSSI
+    reject
+      fourcc
+      short
+      truncated
+    roundtrip
+      empty
+      two
 github.com/DEADBA5E/DEADBEA7/pipeline
   TestCollection [slow]
     stages
@@ -1634,6 +1708,35 @@ github.com/DEADBA5E/DEADBEA7/pipeline
     format
       track
       track.wav
+  TestPCMFile
+    reject
+      magic
+      short
+      truncated
+    roundtrip
+      empty
+      mono-left
+      mono-same
+      shared
+      two-readers
+  TestStageCalls
+    bpm-range
+      above
+      default
+      negative
+    release
+      cancelled
+      kept
+      released
+    released-bound
+  TestVersion
+    module
+      absent
+      command
+      devel
+      library
+      replaced-fork
+      replaced-local
   TestWired [slow]
     stages
       110014017
@@ -1690,14 +1793,6 @@ github.com/DEADBA5E/DEADBEA7/rekordbox
       bad-us
       no-beats
       truncated
-  TestPSSI
-    reject
-      fourcc
-      short
-      truncated
-    roundtrip
-      empty
-      two
   TestWired [slow]
     options
       all
