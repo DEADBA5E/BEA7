@@ -19,5 +19,5 @@ Commit titles are `area: summary`, where area is a changed package path (enforce
 
 Push with `god push`, not `git push`, so reviews reach CI.
 
-When a change needs a human approval, run `god review diff`, show the user the saved diff and its approval id, and ask; only on their yes run `god review approve -diff <id>`, which prompts them to touch their key.
+When `contract/` or the trust files change, run `god review diff`. If it saves a diff, show the user the diff and its approval id, and ask; only on their yes run `god review approve -diff <id>`, which prompts them to touch their key.
 <!-- /god -->

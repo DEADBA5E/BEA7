@@ -3,7 +3,7 @@ module github.com/DEADBA5E/DEADBEA7
 go 1.27.3
 
 require (
-	github.com/DEADBA5E/tools/code v0.0.0-20261130110741-cf4cebb4ac63
+	github.com/DEADBA5E/C0DE v0.0.0-20261130143728-72aafe024f32
 	github.com/cockroachdb/errors v1.14.0
 	github.com/mewkiz/flac v1.0.14
 	golang.org/x/sys v0.50.0
