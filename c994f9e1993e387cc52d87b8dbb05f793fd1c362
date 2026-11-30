@@ -1,0 +1,24 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "5646e4b827ff2a572fec421b85eff8490b36b4b1",
+  "cost_usd": 1.2891623000000003,
+  "findings": [
+    {
+      "file": "pipeline/backend.go",
+      "line": 196,
+      "message": "Release adds every released PCM path to audioCache.gone, and nothing ever removes it. Each Decode writes to a new temp path, so a long-running go plugin or library host keeps one entry per analyzed track for its whole life. That is the slow leak this commit sets out to fix, only smaller. Drop the entry once it can no longer matter, for example on the next Decode, or track in-flight reads with a counter instead of a growing tombstone set.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 95,
+      "message": "A bad BPM range is only rejected inside the backend's Beats call, after the track has been hashed and decoded and the waveform and loudness stages have started. Whole-track Engine.File rejects it before decoding. Checking 1..10 here next to the 0→1 default would fail fast for every backend, plugins that don't validate included, and the go backend's Beats check would just back it up.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit makes per-stage Beats calls reject a BPM range outside 1..10, so they fail the same way whole-track runs do, and stops the go backend's audio cache from keeping tracks after the call was cancelled or the host had released them. It's correct and safe to merge; the two notes are about leftover unbounded state in a long-running plugin and checking the range late, after the decode.",
+  "tree": "c994f9e1993e387cc52d87b8dbb05f793fd1c362",
+  "version": 1
+}
