@@ -1302,6 +1302,21 @@ github.com/DEADBA5E/DEADBEA7/fp
       Exp10
       Log10
       LogFixed
+  TestTrig
+    cos
+      0
+      0.5
+      0.785
+      1
+      2
+      3
+      pi
+    cos-digest
+      waveform-inputs
+    sincos
+      9000-22050
+      9000-44100
+      9000-48000
 github.com/DEADBA5E/DEADBEA7/internal/analyzers/fpmath_test
   TestAnalyzer
     fixtures [slow]
@@ -1698,21 +1713,6 @@ github.com/DEADBA5E/DEADBEA7/waveform
       206113548
       76160460
       synthetic-48000
-  TestLibm
-    cos
-      0
-      0.5
-      0.785
-      1
-      2
-      3
-      pi
-    cos-digest
-      waveform-inputs
-    sincos
-      9000-22050
-      9000-44100
-      9000-48000
   TestMonoParts
     color
     dots

@@ -2,7 +2,7 @@
 
 Output: the ANLZ tags PWV4 (colour preview, 1200 × 6 B), PWV5 (colour detail, 2 B per entry), PWV6
 (3-band preview, 1200 × 3 B), PWV7 (3-band detail, 3 B per entry) and PWVC (3 × u16 normalize
-coefficients). Go: `waveform` (`color`, waveform/color.go; Apple libm in waveform/color_libm.go).
+coefficients). Go: `waveform` (`color`, waveform/color.go; Apple libm in `fp.Cos` / `fp.Sincos`).
 Tags: **[V]** read from the disassembly and matched bit for bit at run time, **[E]** confirmed
 experimentally, **[A]** assumed.
 
@@ -228,8 +228,7 @@ with the same walk as §5 (repeats copy the 3 bytes; a reset zeroes the follower
 
 ## 8. Apple libm: cos and __sincos_stret (macOS 26, arm64) [V][E]
 
-Both are transcribed in waveform/color_libm.go (they would belong in `fp`, which this change
-does not touch). For `|x| ≤ π/4`, `hi = |x|` (cos) or `x` (sincos), `lo = 0`. Below
+Both are transcribed in fp/trig.go (`fp.Cos`, `fp.Sincos`; 14-fp). For `|x| ≤ π/4`, `hi = |x|` (cos) or `x` (sincos), `lo = 0`. Below
 0x1.00013be57ap+19 (0x412000013be57a40): `n = rint(x·2/π)` (0x3fe45f306dc9c883),
 `d0 = x − n·P1`, `hi = d0 − n·P2`, `lo = ((d0 − hi) − n·P2) − n·P3` with
 P1/P2/P3 = 0x3ff921fb54440000 / 0x3d868c234c4c0000 / 0x3b298a2e03707345. Larger arguments use

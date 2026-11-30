@@ -23,14 +23,6 @@ func checkRate(sr int32) error {
 	return nil
 }
 
-func AppleSincos(x float64) (s, c float64) {
-	v, ok := sincosTab[math.Float64bits(x)]
-	if !ok {
-		panic(fmt.Sprintf("uba: __sincos_stret(%v) (bits %#x) not tabulated", x, math.Float64bits(x)))
-	}
-	return math.Float64frombits(v[0]), math.Float64frombits(v[1])
-}
-
 func AppleSinh(x float64) float64 {
 	v, ok := sinhTab[math.Float64bits(x)]
 	if !ok {
