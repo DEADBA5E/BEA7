@@ -1,0 +1,30 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "6bd16896f9adfc5a9ee01db2d6e708807c7a6472",
+  "cost_usd": 1.2933819,
+  "findings": [
+    {
+      "file": "backend/backendtest/plugins.go",
+      "line": 27,
+      "message": "Every test binary (analyze, backend/backendtest) runs `go build -o .cache/plugins/` into the same directory, and `go test ./...` runs packages in parallel. One package can overwrite a plugin executable while another package is starting or running it. That can fail with \"text file busy\" or run a half-written binary. A per-process temp dir or a file lock around the build would avoid it.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/plugin/plugin.go",
+      "line": 56,
+      "message": "exitWithParent waits for os.Getppid() to change. On Windows the parent pid recorded at process creation never changes, so an orphaned plugin there never exits. The spec mentions TCP on Windows and promises that a plugin exits within a second of its host dying, which does not hold on Windows. Either watch the parent process handle on Windows or limit that claim in the spec.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 195,
+      "message": "When the cache is on and the audio file can't be read, runStage wraps the error with \"cache key\" and cacheKey has already wrapped it with \"backend: cache key\". The user sees \"cache key: backend: cache key: open …\", and the message names neither the stage nor the missing file plainly. Wrap the error once, preferably with the stage name as the other paths do.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The change adds pluggable analysis backends: a gRPC plugin protocol, per-stage calls, composition across backends over a shared PCM file, and a stage cache. Commit 6bd1689 checks the BPM range before the track is hashed or decoded, and caps the plugin's memory of released tracks at 64. The change looks correct, and I found no blocking problems.",
+  "tree": "900e765ab2a15b4f4851031a1d285d0f9a3cdc14",
+  "version": 1
+}
