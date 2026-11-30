@@ -1,0 +1,24 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "2b2b52c697fa878889832e5832adba07258b0b6d",
+  "cost_usd": 2.3674020000000002,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 123,
+      "message": "When a grid matches only under another BPM range (EXACT_RANGE\u003cn\u003e), the phrase is still compared using the range-1 analysis. PSSI depends on the grid and BPM, so these tracks will usually show phrase DIFF even when the Go phrase analysis is correct. Rerun with BPMRange set to the matched range before scoring the phrase, or report NO_RANGE for those tracks.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/assets.go",
+      "line": 15,
+      "message": "By default `-out` is the source-tree path `internal/assets/files`. For a binary installed with `go install`, `deadbea7 assets` then quietly creates `internal/assets/files` under whatever directory it is run from. Make `-out` required, or default it to a neutral directory such as the `assets` that the README uses.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This adds the public `analyze` package (one Result from either the pure-Go or the rekordbox backend, plus Compare), the `deadbea7` command with analyze, compare, corpus and assets, and the JSON schema and golden contract files. Both backends handle the skip options the same way and the core paths look sound; the only issues are two small ones in the CLI tools.",
+  "tree": "8ad5ea44a066d5fbfd38597b29bd5b0a091564af",
+  "version": 1
+}

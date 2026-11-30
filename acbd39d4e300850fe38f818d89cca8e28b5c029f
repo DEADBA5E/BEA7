@@ -1,0 +1,42 @@
+{
+  "base": "745e40b7c56768e95015d59b6bc228fc8b80e05f",
+  "commit": "d482495dd7bd3436b97f99c877103b2df4bf060b",
+  "cost_usd": 1.3537714,
+  "findings": [
+    {
+      "file": "internal/fp/fp.go",
+      "line": 99,
+      "message": "fma32Slow gives the wrong answer when the float64 sum s is exactly the midpoint 2^128-2^103 between MaxFloat32 and the overflow threshold and the error term e is negative. Then r=float32(s)=+Inf and hi=+Inf, so mid=lo/2+Inf/2=Inf never equals s and +Inf is returned, but the correctly rounded result is MaxFloat32. Example: a=18631·2^60, b=1801·2^43, c=-1. Use 2^128 in place of hi when computing mid, and add a test case for this.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/analyzers/fpmath/fpmath.go",
+      "line": 62,
+      "message": "The analyzer skips every package whose last path element is `applelibm`. internal/fp/applelibm makes no calls into package math, so this exemption is not needed, and any future package named applelibm (anywhere in the module) gets an unchecked loophole. Remove the exemption and its fixture.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/analyzers/fpmath/fpmath.go",
+      "line": 76,
+      "message": "Only package `math` is checked. math/cmplx's Exp, Log, Pow, Sin, Sqrt, Abs and similar functions are built on the banned math functions, so `cmplx.Exp` passes `god vet` while being just as platform-dependent. Ban math/cmplx transcendentals as well.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/fusion_test.go",
+      "line": 80,
+      "message": "A fused op counts as explicit if its source line is in internal/fp and contains `math.FMA(` anywhere. An implicit mul+add on the same line as an explicit call, such as `math.FMA(a, b, c) + x*y`, would go undetected. Consider requiring that each such line has no other fusable `*`/`+` operations, or keep math.FMA calls on lines of their own.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/applelibm/applelibm.go",
+      "line": 28,
+      "message": "Cos, CosMany, Exp2, Log, Log10, Sin, Sincos, Sinh and Tan are not used anywhere in this commit. That is dead cgo surface; add each one in the slice that first needs it, so the commit stays the right size.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "This commit ports v0's internal/fp: the arm64 instruction helpers, transcriptions of Apple's libm functions, and the logf exception table. It also adds the fpmath vet analyzer and an implicit-fusion test. It is mostly sound, but FMA32 rounds to +Inf when it should return MaxFloat32 in one overflow-boundary case, and the analyzer's coverage has gaps.",
+  "tree": "acbd39d4e300850fe38f818d89cca8e28b5c029f",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "c3769d7b49e698b288adf7eced26265a19ff8dad",
+  "cost_usd": 3.885363,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/main_test.go",
+      "line": 11,
+      "message": "TestRun doesn't cover the behavior this commit adds: `analyze` or `compare` with no FILE (should return the usage error) and a subcommand's `-h` (should return flag.ErrHelp so main exits 0). A regression back to silent success or exit 1 would pass CI unnoticed.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 37,
+      "message": "`deadbea7 -h` and `deadbea7 --help` fall through to `errors.New(usage)` and exit 1 with a `deadbea7: usage:` error. Only `deadbea7 analyze -h` and the other subcommands exit 0. Asking for help at the top level should probably print the usage and exit 0 too, matching what the commit message promises for -h.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 30,
+      "message": "With flag.ContinueOnError, the FlagSet already prints a parse error (for example an unknown flag) and the flag list to stderr before returning. main then prints the same error a second time with the `deadbea7:` prefix, so users see the message twice.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit makes `deadbea7 analyze` and `deadbea7 compare` exit 1 with the usage when no FILE is given, makes a subcommand's -h exit 0, and wraps compare errors with the name of the failing backend. The behavior looks correct and safe, but the new paths have no tests, and top-level -h still exits 1.",
+  "tree": "6428ee3556784eff74c9212d5b3c534e83a6a87b",
+  "version": 1
+}

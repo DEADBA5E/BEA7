@@ -1,0 +1,24 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "fd0a3e3aa514f7171d68c9e1bd8f0494a9154b0a",
+  "cost_usd": 2.4265702,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 12,
+      "message": "The usage line for corpus lists -share, -n and -seed but leaves out -music (cmd/deadbea7/corpus.go:36), and the README omits it too. That flag is required whenever the collection's audio is not under ~/Music, and without it corpus silently skips every track as 'audio not found'.",
+      "severity": "advice"
+    },
+    {
+      "file": "fd0a3e3",
+      "line": 0,
+      "message": "The message says the 16 WIRED tracks 'match rekordbox's own files and database rows exactly', but for track 241389004 the database holds the cloud-downloaded key D, while the golden and both backends give Dm (contract/golden.txt and doc/spec/09-key.md §10 say so). The release note should say the results match the app's own analysis, not every database row.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds the public analyze package (one Result from the pure-Go or rekordbox backend, Compare, JSON schema), the deadbea7 analyze/compare/corpus/assets commands, and the committed goldens and contract files. Both backends handle options, prior key and empty cues/phrase the same way; nothing blocking, only two small doc and commit-message issues.",
+  "tree": "34291b0e9d6b6b1cb3e0a4e8b79a458d53478666",
+  "version": 1
+}
