@@ -1,7 +1,6 @@
 package waveform_test
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -10,8 +9,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/DEADBA5E/DEADBEA7/audio/m4a"
@@ -20,36 +17,9 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/pipeline"
 	"github.com/DEADBA5E/DEADBEA7/rekordbox"
 	"github.com/DEADBA5E/DEADBEA7/waveform"
-	"github.com/cockroachdb/errors"
 )
 
-const envLibrary = "RB_LIBRARY_TSV"
-
 var colorTags = []string{"PWV4", "PWV5", "PWV6", "PWV7", "PWVC"}
-
-func reference(t *testing.T) *rekordbox.Runtime {
-	t.Helper()
-	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
-		t.Skip("the rekordbox reference runs only on macOS arm64")
-	}
-	rt, err := rekordbox.Default(context.Background())
-	if errors.Is(err, rekordbox.ErrVersion) {
-		t.Skip(err)
-	}
-	if err != nil {
-		t.Skipf("no rekordbox runtime: %v", err)
-	}
-	return rt
-}
-
-// ! The legacy reader's own rate (doc/spec/16-waveform-color.md §1): for HE-AAC whose nominal rate is
-// ! 44.1/48 kHz the legacy feed is the half-rate AAC core, which the pipeline keeps unresampled.
-func readerSR(d *pipeline.Decoded) int {
-	if len(d.ML.L) != len(d.Legacy.L) && (d.Legacy.SR == 44100 || d.Legacy.SR == 48000) {
-		return d.Legacy.SR / 2
-	}
-	return d.Legacy.SR
-}
 
 func colorOf(t *testing.T, in waveform.Input, sr int) map[string][]byte {
 	t.Helper()
@@ -80,7 +50,7 @@ func checkFile(t *testing.T, rt *rekordbox.Runtime, path string) {
 		t.Fatal(err)
 	}
 	L, R := d.Fed()
-	got := colorOf(t, waveform.Input{Channels: d.Legacy.Channels, L: L, R: R, SR: d.Legacy.SR}, readerSR(d))
+	got := colorOf(t, waveform.Input{Channels: d.Legacy.Channels, L: L, R: R, ReaderSR: d.ReaderSR, SR: d.Legacy.SR}, d.ReaderSR)
 	ref, err := rt.Analyze(context.Background(), path, rekordbox.Options{NoCue: true, NoKey: true, NoPhrase: true})
 	if err != nil {
 		t.Fatal(err)
@@ -108,30 +78,6 @@ func TestColorWired(t *testing.T) {
 	})
 }
 
-func libraryPaths(t *testing.T) map[string]string {
-	t.Helper()
-	p := os.Getenv(envLibrary)
-	if p == "" {
-		t.Skipf("%s not set (a TSV of rekordbox content id, ANLZ path, audio path)", envLibrary)
-	}
-	f, err := os.Open(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	paths := map[string]string{}
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		if cols := strings.Split(s.Text(), "\t"); len(cols) == 3 {
-			paths[cols[0]] = cols[2]
-		}
-	}
-	if err := s.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return paths
-}
-
 func TestColorLibrary(t *testing.T) {
 	if testing.Short() {
 		t.Skip("decodes library tracks and runs rekordbox's analysis on each")
@@ -149,7 +95,7 @@ func TestColorLibrary(t *testing.T) {
 				t.Parallel()
 				path, ok := paths[id]
 				if !ok {
-					t.Skipf("%s is not in %s", id, os.Getenv(envLibrary))
+					t.Skipf("%s is not in %s", id, os.Getenv(EnvLibrary))
 				}
 				if _, err := os.Stat(path); err != nil {
 					t.Skip(err)

@@ -1,6 +1,7 @@
 package waveform
 
 import (
+	"cmp"
 	"encoding/binary"
 	"math"
 	"sync"
@@ -18,7 +19,7 @@ const (
 )
 
 func color(in Input, r *Result) error {
-	return colorAt(in, in.SR, r)
+	return colorAt(in, cmp.Or(in.ReaderSR, in.SR), r)
 }
 
 func colorAt(in Input, readerSR int, r *Result) error {
@@ -584,8 +585,6 @@ func boolInt(b bool) uint8 {
 	}
 	return 0
 }
-
-func abs32(x float32) float32 { return float32(math.Abs(float64(x))) }
 
 func zoomColour(low, mid, high float32) (r, g, b uint8) {
 	top := max(low, high)

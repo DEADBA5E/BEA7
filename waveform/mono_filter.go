@@ -9,12 +9,12 @@ import (
 
 var qButter = float64(math.Float32frombits(0x3f3504f3))
 
-type biquad struct {
+type iirStage struct {
 	a1, a2, b0, b1, b2 float64
 	x1, x2, y1, y2     float64
 }
 
-func (q *biquad) step(x float64) float64 {
+func (q *iirStage) step(x float64) float64 {
 	t := float64(x * q.b0)
 	t = fp.FMA(q.x1, q.b1, t)
 	t = fp.FMA(q.x2, q.b2, t)
@@ -26,7 +26,7 @@ func (q *biquad) step(x float64) float64 {
 }
 
 // ! IirPassFilter::operate @101146e30: binary64 stages, binary32 in and out, then |·| as every caller does.
-type cascade []biquad
+type cascade []iirStage
 
 func (c cascade) absRun2(in, out []float32) {
 	p, q := c[0], c[1]
@@ -47,31 +47,31 @@ func (c cascade) absRun4(in, out []float32) {
 }
 
 // ! createLowPathFilter @101146950
-func lowPass(fc, fs, q float64) biquad {
+func lowPass(fc, fs, q float64) iirStage {
 	s, c := uba.AppleSincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	b0 := fp.Fmsub(c, 0.5, 0.5)
 	inv := 1.0 / (alpha + 1.0)
-	return biquad{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
+	return iirStage{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
 		b0: float64(b0 * inv), b1: fp.Fmsub(c, inv, inv), b2: float64(b0 * inv)}
 }
 
 // ! createHiPathFilter @101146844
-func highPass(fc, fs, q float64) biquad {
+func highPass(fc, fs, q float64) iirStage {
 	s, c := uba.AppleSincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	h := fp.FMA(c, 0.5, 0.5)
 	inv := 1.0 / (alpha + 1.0)
-	return biquad{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
+	return iirStage{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
 		b0: float64(h * inv), b1: float64(-(c + 1.0) * inv), b2: float64(h * inv)}
 }
 
 // ! createBandPathFilterQ @101146d28
-func bandPassQ(fc, fs, q float64) biquad {
+func bandPassQ(fc, fs, q float64) iirStage {
 	s, c := uba.AppleSincos(uba.Omega(fc, fs))
 	alpha := s / (q + q)
 	inv := 1.0 / (alpha + 1.0)
-	return biquad{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
+	return iirStage{a1: float64(float64(c*-2.0) * inv), a2: fp.Fmsub(alpha, inv, inv),
 		b0: float64(alpha * inv), b2: float64(-alpha * inv)}
 }
 

@@ -25,8 +25,9 @@ type PCM struct {
 }
 
 type Decoded struct {
-	Legacy PCM
-	ML     PCM
+	Legacy   PCM
+	ML       PCM
+	ReaderSR int
 
 	fedL, fedR []float32
 	fedOnce    sync.Once
@@ -53,11 +54,11 @@ func Decode(path string, be m4a.Backend) (*Decoded, error) {
 		}
 		ml.SR = t
 	}
-	leg := ml
+	leg, readerSR := ml, ml.SR
 	if fileSR == 44100 || fileSR == 48000 {
-		leg = PCM{Channels: ch, L: L, R: R, SR: fileSR}
+		leg, readerSR = PCM{Channels: ch, L: L, R: R, SR: fileSR}, sr
 	}
-	return &Decoded{Legacy: leg, ML: ml}, nil
+	return &Decoded{Legacy: leg, ML: ml, ReaderSR: readerSR}, nil
 }
 
 func decodeFile(path string, be m4a.Backend) (L, R []float32, channels, sr, fileSR int, err error) {

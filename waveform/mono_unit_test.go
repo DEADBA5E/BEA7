@@ -8,7 +8,7 @@ import (
 func TestMonoParts(t *testing.T) {
 	t.Run("filters", func(t *testing.T) {
 		for _, tc := range []struct {
-			got  biquad
+			got  iirStage
 			name string
 			want [5]uint64
 		}{

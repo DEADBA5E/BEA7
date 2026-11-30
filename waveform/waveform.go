@@ -11,6 +11,7 @@ var ErrNotImplemented = errors.New("waveform: not implemented")
 type Input struct {
 	Channels int
 	L, R     []float32
+	ReaderSR int
 	SR       int
 }
 

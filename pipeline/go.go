@@ -152,7 +152,7 @@ func (g *Go) Cues(_ context.Context, path string, d *Decoded, beats []grid.Detai
 
 func (g *Go) Waveform(_ context.Context, d *Decoded) (*waveform.Result, error) {
 	l, r := d.Fed()
-	return waveform.Analyze(waveform.Input{Channels: d.Legacy.Channels, L: l, R: r, SR: d.Legacy.SR})
+	return waveform.Analyze(waveform.Input{Channels: d.Legacy.Channels, L: l, R: r, ReaderSR: d.ReaderSR, SR: d.Legacy.SR})
 }
 
 func (g *Go) Loudness(_ context.Context, d *Decoded) (*loudness.Result, error) {
