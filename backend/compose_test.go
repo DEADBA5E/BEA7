@@ -167,6 +167,16 @@ func TestCompose(t *testing.T) {
 			t.Errorf("decoded %d times by the default, %d by the other; want once by the default", a.called("decode"), b.called("decode"))
 		}
 	})
+	t.Run("decoder", func(t *testing.T) {
+		a, b := newFake(1, "1"), newFake(2, "1")
+		if _, err := backend.Compose(a, map[backend.Stage]backend.Backend{backend.Decode: b}, nil).Analyze(ctx, all(track(t))); err != nil {
+			t.Fatal(err)
+		}
+		if a.called("decode") != 0 || b.called("decode") != 1 || a.called("release") != 1 || b.called("release") != 1 {
+			t.Errorf("decodes %d/%d, releases %d/%d; want the chosen decoder only, both released", a.called("decode"), b.called("decode"),
+				a.called("release"), b.called("release"))
+		}
+	})
 	t.Run("stages", func(t *testing.T) {
 		a := newFake(1, "1")
 		r, err := backend.Compose(a, nil, nil).Analyze(ctx, &backend.Request{Path: track(t), Stages: []backend.Stage{backend.Cues}})
@@ -194,35 +204,48 @@ func TestCompose(t *testing.T) {
 	})
 	t.Run("cache", func(t *testing.T) {
 		c := &backend.Cache{Dir: t.TempDir()}
-		first, err := backend.Compose(newFake(1, "1"), nil, c).Analyze(ctx, all(track(t)))
+		first, err := backend.Compose(newFake(0, "1"), nil, c).Analyze(ctx, all(track(t)))
 		if err != nil {
 			t.Fatal(err)
 		}
+		if first.Key == nil || *first.Key != 0 || first.Loudness == nil {
+			t.Fatalf("key %v, loudness %v; want key 0 and a zero loudness", first.Key, first.Loudness)
+		}
 		for _, tc := range []struct {
 			audio   string
+			decoder string
 			decodes int
 			name    string
 			version string
 		}{
-			{"audio", 0, "hit", "1"},
-			{"audio", 1, "version", "2"},
-			{"audio", 1, "dirty", "1.0.0+dirty"},
-			{"other audio", 1, "audio", "1"},
+			{"audio", "", 0, "hit", "1"},
+			{"audio", "", 1, "version", "2"},
+			{"audio", "", 1, "dirty", "1.0.0+dirty assets 1a2b3c"},
+			{"audio", "", 1, "devel", "(devel) assets 1a2b3c"},
+			{"audio", "2", 1, "decoder", "1"},
+			{"other audio", "", 1, "audio", "1"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				path := filepath.Join(t.TempDir(), "copy.mp3")
 				if err := os.WriteFile(path, []byte(tc.audio), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				f := newFake(1, tc.version)
-				r, err := backend.Compose(f, nil, c).Analyze(ctx, all(path))
+				f := newFake(0, tc.version)
+				var use map[backend.Stage]backend.Backend
+				dec := f
+				if tc.decoder != "" {
+					dec = newFake(0, tc.decoder)
+					use = map[backend.Stage]backend.Backend{backend.Decode: dec}
+				}
+				r, err := backend.Compose(f, use, c).Analyze(ctx, all(path))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if f.called("decode") != tc.decodes {
-					t.Errorf("%d decodes, want %d", f.called("decode"), tc.decodes)
+				if dec.called("decode") != tc.decodes {
+					t.Errorf("%d decodes, want %d", dec.called("decode"), tc.decodes)
 				}
-				if r.BPM != first.BPM || *r.Key != *first.Key || !slices.Equal(r.PSSI, first.PSSI) || r.Loudness.LUFS != first.Loudness.LUFS {
+				if r.BPM != first.BPM || r.Key == nil || *r.Key != *first.Key || !slices.Equal(r.PSSI, first.PSSI) || r.Loudness == nil ||
+					*r.Loudness != *first.Loudness {
 					t.Errorf("result %+v, first %+v", r, first)
 				}
 			})

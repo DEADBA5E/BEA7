@@ -17,9 +17,9 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/loudness"
 )
 
-// ! Compose runs each stage on the backend chosen for it in use, and every other stage and the
-// ! decode on def, through their per-stage calls: the track is decoded once and every backend
-// ! analyzes the same PCM. With a cache, stage results are kept by audio content, backend version,
+// ! Compose runs the decode and each stage on the backend chosen for it in use, and the rest on def,
+// ! through their per-stage calls: the track is decoded once and every backend analyzes the same
+// ! PCM. With a cache, stage results are kept by audio content, decoder and stage backend versions,
 // ! stage and inputs, and a track whose stages are all cached is not decoded at all.
 func Compose(def Backend, use map[Stage]Backend, cache *Cache) Backend {
 	return &composed{cache: cache, def: def, infos: map[Backend]*Info{}, use: use}
@@ -83,9 +83,6 @@ func (c *composed) Analyze(ctx context.Context, r *Request) (*Result, error) {
 	}
 	for _, s := range needed {
 		b := c.backend(s)
-		if s == Decode {
-			b = c.def
-		}
 		i, err := c.info(ctx, b)
 		if err != nil {
 			return nil, err
@@ -125,7 +122,7 @@ func (run *composedRun) decode() (*Audio, error) {
 		if run.dir, run.err = os.MkdirTemp("", "deadbea7-pcm-"); run.err != nil {
 			return
 		}
-		st := run.c.def.(Stager)
+		st := run.c.backend(Decode).(Stager)
 		run.audio, run.err = st.Decode(run.ctx, run.path, run.dir)
 		if run.err == nil {
 			run.uses(st)
@@ -212,13 +209,17 @@ func (run *composedRun) cacheKey(b Backend, s Stage, inputs []any) (string, erro
 	if err != nil || !Cacheable(i.Version) {
 		return "", err
 	}
+	d, err := run.c.info(run.ctx, run.c.backend(Decode))
+	if err != nil || !Cacheable(d.Version) {
+		return "", err
+	}
 	file, err := run.fileHash()
 	if err != nil {
 		return "", errors.Wrap(err, "backend: cache key")
 	}
 	h := sha256.New()
 	enc := gob.NewEncoder(h)
-	for _, v := range append([]any{cacheFormat, file, i.Name, i.Version, s.String()}, inputs...) {
+	for _, v := range append([]any{cacheFormat, file, d.Name, d.Version, i.Name, i.Version, s.String()}, inputs...) {
 		if err := enc.Encode(v); err != nil {
 			return "", errors.Wrap(err, "backend: cache key")
 		}
@@ -239,20 +240,35 @@ func (run *composedRun) analyze(r *Request) (*Result, error) {
 	}
 	if r.Wants(Loudness) {
 		wg.Go(func() {
-			out.Loudness, loudErr = stage(run, Loudness, func(st Stager, a *Audio) (*loudness.Result, error) {
-				return st.Loudness(run.ctx, a)
+			var l opt[loudness.Result]
+			l, loudErr = stage(run, Loudness, func(st Stager, a *Audio) (opt[loudness.Result], error) {
+				r, err := st.Loudness(run.ctx, a)
+				return some(r), err
 			})
+			out.Loudness = l.ptr()
 		})
 	}
-	g, err := stage(run, Beats, func(st Stager, a *Audio) (*Grid, error) { return st.Beats(run.ctx, a, r.BPMRange) }, r.BPMRange)
+	gv, err := stage(run, Beats, func(st Stager, a *Audio) (Grid, error) {
+		g, err := st.Beats(run.ctx, a, r.BPMRange)
+		if err != nil || g == nil {
+			return Grid{}, err
+		}
+		return *g, nil
+	}, r.BPMRange)
 	if err != nil {
 		wg.Wait()
 		return nil, err
 	}
+	g := &gv
 	out.BPM, out.Beats = g.BPM, g.Beats
 	if r.Wants(Key) {
 		wg.Go(func() {
-			out.Key, keyErr = stage(run, Key, func(st Stager, a *Audio) (*int, error) { return st.Key(run.ctx, a, g) }, g)
+			var k opt[int]
+			k, keyErr = stage(run, Key, func(st Stager, a *Audio) (opt[int], error) {
+				k, err := st.Key(run.ctx, a, g)
+				return some(k), err
+			}, g)
+			out.Key = k.ptr()
 		})
 	}
 	err = run.structure(r, g, out)
@@ -279,12 +295,33 @@ func (run *composedRun) structure(r *Request, g *Grid, out *Result) error {
 	return err
 }
 
-const cacheFormat = "deadbea7-stage-cache-1"
+const cacheFormat = "deadbea7-stage-cache-2"
+
+// ! Cached values hold no pointers: gob drops zero values, so a *int pointing at key code 0 would
+// ! come back nil. opt keeps presence explicit.
+type opt[T any] struct {
+	OK bool
+	V  T
+}
+
+func some[T any](p *T) opt[T] {
+	if p == nil {
+		return opt[T]{}
+	}
+	return opt[T]{OK: true, V: *p}
+}
+
+func (o opt[T]) ptr() *T {
+	if !o.OK {
+		return nil
+	}
+	return &o.V
+}
 
 // ! Cacheable reports whether results of a backend at this version may be cached: development
 // ! builds (no version, "(devel)", "+dirty") change without their version changing.
 func Cacheable(version string) bool {
-	return version != "" && version != "(devel)" && !strings.HasSuffix(version, "+dirty")
+	return version != "" && !strings.HasPrefix(version, "(devel)") && !strings.Contains(version, "+dirty")
 }
 
 type Cache struct{ Dir string }

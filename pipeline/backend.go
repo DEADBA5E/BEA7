@@ -9,6 +9,7 @@ import (
 
 	"github.com/cockroachdb/errors"
 
+	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/cue"
 	"github.com/DEADBA5E/DEADBEA7/loudness"
@@ -39,6 +40,11 @@ func (engineBackend) Info(context.Context) (*backend.Info, error) {
 	v := "(devel)"
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
 		v = bi.Main.Version
+	}
+	if p, err := assets.Open(); err == nil {
+		if id, err := p.ID(); err == nil {
+			v += " assets " + id
+		}
 	}
 	return &backend.Info{Calls: append([]backend.Stage{backend.Decode}, backend.AllStages...), Name: "go", Stages: backend.AllStages,
 		Version: v}, nil

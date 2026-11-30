@@ -50,10 +50,6 @@ func analyzeCmd(ctx context.Context, args []string) error {
 	}
 	o := analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*name), NoCue: *noCue, NoKey: *noKey, NoLoudness: *noLoudness,
 		NoPhrase: *noPhrase, NoWaveform: !*wave, PriorKey: *priorKey, Stages: stages}
-	if b, ok := stages[backend.Decode]; ok {
-		o.Backend = b
-		delete(stages, backend.Decode)
-	}
 	if *cache {
 		c, err := backend.DefaultCache()
 		if err != nil {

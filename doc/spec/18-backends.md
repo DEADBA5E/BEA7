@@ -115,7 +115,7 @@ synced stdio. go-plugin's own log lines are shown from level warn up.
 - When the backend serves every per-stage call, the same 16 tracks through `Compose(b, nil, nil)`.
 
 `TestConformance` runs the suite on `go` in-process, the `go` plugin and the `rekordbox` plugin, plus
-the mixed composition above. All of them pass all 16 tracks. [V] `fixture.Plugins` builds this checkout's plugins into `.cache/plugins`
+the mixed composition above. All of them pass all 16 tracks. [V] `backendtest.Plugins` builds this checkout's plugins into `.cache/plugins`
 and puts them first on `$DEADBEA7_PLUGIN_PATH`, so tests always run the plugins of the code under
 test. The `analyze` tests reach `rekordbox` the same way. CI (`-short`, no rekordbox, no audio) runs
 the transport tests in `backend/plugin`:
@@ -173,8 +173,9 @@ file, so all of them analyze the same bits whoever decoded:
 
 **Composition** (`backend.Compose(def, use, cache)`): an `analyze.Backend` that runs:
 
-- the decode, and every stage not in `use`, on `def`;
-- the stages listed in `use` on the backends given there.
+- the decode and the stages listed in `use` on the backends given there (`use[Decode]` picks the
+  decoder);
+- everything else on `def`.
 
 It checks every needed call against `Info.Calls` before decoding. The decode happens lazily, into
 a fresh temp directory that is removed after the analysis, and every backend that touched the
@@ -194,13 +195,20 @@ sha256 of:
 
 - the cache format;
 - the audio file's sha256;
-- the backend's name and version;
+- the decoder's name and version, since every stage reads its PCM;
+- the stage backend's name and version;
 - the stage;
 - the stage's inputs (BPM range, grid, prior key, `PSSI`).
 
-Values are gob files under `<user cache>/deadbea7/stages/`. A track whose stages are all cached is
-not decoded. Results of development builds are never cached: version empty, `(devel)` or ending in
-`+dirty`, because their code changes without their version changing.
+Values are gob files under `<user cache>/deadbea7/stages/`. They hold no pointers, and presence is
+explicit, because gob drops zero values: key code 0 and an all-zero loudness must come back as
+values, not as absent. A track whose stages are all cached is not decoded.
+
+Results of development builds are never cached: version empty, starting with `(devel)` or
+containing `+dirty`, because their code changes without their version changing. The `go`
+backend's version ends in ` assets <id>`, where `assets.Pack.ID` hashes each pinned asset file's
+name, size and modification time. A different or upgraded rekordbox install or asset export
+therefore misses the cache.
 
 **Use**:
 

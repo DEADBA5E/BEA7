@@ -69,6 +69,12 @@ github.com/DEADBA5E/DEADBEA7/anlz
       duplicate
       later
 github.com/DEADBA5E/DEADBEA7/assets
+  TestID
+    changes
+      modified
+      size
+      unchanged
+    missing
   TestPack
     app-paths
       cue
@@ -292,9 +298,12 @@ github.com/DEADBA5E/DEADBEA7/backend_test
   TestCompose
     cache
       audio
+      decoder
+      devel
       dirty
       hit
       version
+    decoder
     error
     mixed
     stages
