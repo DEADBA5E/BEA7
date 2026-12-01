@@ -1,0 +1,18 @@
+{
+  "base": "ab020995159e1487f18e26c433d24fbe92e96ec3",
+  "commit": "192f772d7867bd1f321f80f48c73102aed9f12e1",
+  "cost_usd": 0.3645774999999999,
+  "findings": [
+    {
+      "file": "192f772",
+      "line": 0,
+      "message": "The commit message only says that csquared's commits skip the message check. The config also exempts dependabot[bot] and renovate[bot], so readers of the release notes won't know that bot commits now bypass the check too. Mention the bots, or drop them from skipAuthors if they aren't wanted yet.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit updates god to a version that reads .config/god.jsonc, uses it to exempt grafted csquared commits (and bots) from the commit-message check, and raises the -short per-package budget to 5 s, with the doc updated to match. It is a safe change: only the gate's configuration changes, and reviews still apply to every commit.",
+  "tree": "600a5c5c8e2c4bf08bd8d27a357b6a993990b6b3",
+  "version": 1
+}
