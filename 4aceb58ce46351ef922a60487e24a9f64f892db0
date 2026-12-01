@@ -1,0 +1,48 @@
+{
+  "base": "a24d484577f54743d2a5e663705003520d5e45b8",
+  "commit": "52a49cf8f204cfa4b10995a9fcd97dfa915d4817",
+  "cost_usd": 2.1073603,
+  "findings": [
+    {
+      "file": "engines/ml/engine/crates/wave/tests/go-goldens/audio/long.mp3",
+      "line": 0,
+      "message": "AGENTS.md says never to commit audio, yet the graft adds nine MP3/WAV files under go-goldens/audio/ and tests/fixtures/synthetic.wav. Because this is a subtree merge carrying the full history, deleting them in a later commit will not take them out of history. Drop or regenerate them in the split before grafting, and have the tests that need them skip when they are missing.",
+      "severity": "blocking"
+    },
+    {
+      "file": "engines/ml/go.mod",
+      "line": 1,
+      "message": "engines/ml is a separate Go module (github.com/csquared/deadalyze) with no go.work, so the root `god vet` and `god test` in check.yml never reach it. Its own workflows sit in engines/ml/.github/workflows, which GitHub never runs. The cargo tests, the Go tests and the release build therefore run nowhere in this repo. Wire it into root CI (a go.work, or check.yml steps that cd into engines/ml) or say plainly that it is unchecked.",
+      "severity": "blocking"
+    },
+    {
+      "file": "engines/ml/.github/workflows/bundle-release.yml",
+      "line": 1,
+      "message": "Workflows nested under engines/ml/.github are dead: GitHub only reads the root .github directory, so the ml-v* tag release and the Rust test job will never fire. Move them to the root with working-directory: engines/ml, or delete them so nobody assumes they run.",
+      "severity": "advice"
+    },
+    {
+      "file": "engines/ml/algos/algos_test.go",
+      "line": 31,
+      "message": "The sibling paths (../../deadcatalog, ../../deadca7) were written for a standalone checkout. From engines/ml/algos they now resolve inside this repo's engines/ directory, so TestSiblingsAgree and TestSwiftLiteralsAgree always skip and `make pins` checks nothing. Fix the paths or remove these tests.",
+      "severity": "advice"
+    },
+    {
+      "file": "engines/ml/README.md",
+      "line": 168,
+      "message": "The README still presents engines/ml as the standalone DEADBEA7 repo: `import \"github.com/csquared/deadalyze/client\"`, releases fetched from csquared/DEADBEA7, and \"This repository holds\". Readers will be misled about how to consume it from here; say what the subtree is within this repo and how the planned ml backend will use it.",
+      "severity": "advice"
+    },
+    {
+      "file": "52a49cf",
+      "line": 0,
+      "message": "This commit drops about 23k lines (Rust, Python, Go, CI, an example web player, lockfiles) and nothing in it connects to `analyze` yet. The message says the ml backend will be built against it but does not say what changes for users now. Consider grafting only what that backend needs (engine, protocol, client), together with the first backend slice, so the change shows end-to-end use.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit grafts csquared's ML engine repo (Rust engine, Python legs, Go client and harnesses, CI) under engines/ml as a git subtree with its full history. It doesn't break the existing backends, but it commits audio files that AGENTS.md forbids, and the grafted code is not built, vetted or tested by this repo's CI.",
+  "tree": "4aceb58ce46351ef922a60487e24a9f64f892db0",
+  "version": 1
+}
