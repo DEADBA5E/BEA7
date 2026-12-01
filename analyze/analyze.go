@@ -12,11 +12,11 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/plugin"
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
-	"github.com/DEADBA5E/DEADBEA7/key"
-	"github.com/DEADBA5E/DEADBEA7/loudness"
-	"github.com/DEADBA5E/DEADBEA7/phrase"
-	"github.com/DEADBA5E/DEADBEA7/pipeline"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/key"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/loudness"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/phrase"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/pipeline"
 )
 
 type Backend string

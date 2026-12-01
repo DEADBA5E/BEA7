@@ -1,6 +1,6 @@
 # 05 — BeatAnalyzer_2_0 front end: PCM → `peakss::BeatInfoAnalyzer::analyze` inputs
 
-rekordbox 7.2.14 macOS arm64, static analysis only. Implementation: `beat/ba2`
+rekordbox 7.2.14 macOS arm64, static analysis only. Implementation: `engines/go/beat/ba2`
 (`frontend.go`, `sensor.go`, `envmaker.go`). Disassembly was read with `asm.sub.var=false`: r2's
 `var_Nh` operand names are **not** `sp+N`, so never read stack offsets from listings that use them.
 
@@ -52,7 +52,7 @@ It then converts back with `scvtf` (int16 → f32, no scale; 8-lane NEON and sca
 identical). **The floats that reach SetSample are therefore integers in int16 scale.** For MP3
 input the reader's floats are `int16/32768`, so this round trip is exact and gives back the
 decoder's int16 samples. Mono files have L = R.
-`pcm.Sample` / `pcm.Interleave` (`audio/pcm`, shared with key and cue) and `ba2.FrontEnd`
+`pcm.Sample` / `pcm.Interleave` (`engines/go/audio/pcm`, shared with key and cue) and `ba2.FrontEnd`
 implement this. Only samples `[0, total)`,
 with `total = len−1`, are ever fed.
 

@@ -9,7 +9,7 @@ import (
 	"github.com/csquared/deadalyze/client"
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/fp"
 )
 

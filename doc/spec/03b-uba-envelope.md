@@ -1,7 +1,7 @@
 # 03b — UnitBeatAdjust envelope front-end + Analyzer::getOffsetCalc
 
 rekordbox 7.2.14 macOS arm64, `BeatAnalyzer_2_0`. Static analysis only. Implementation:
-`beat/uba` (fields are named after the object offsets, `F08` = +0x08, …).
+`engines/go/beat/uba` (fields are named after the object offsets, `F08` = +0x08, …).
 
 Notation: `fcvtzs` = truncate toward zero and saturate to int32, NaN -> 0. `fma(a,b,c)` = fused,
 rounded once. `fmsub d,n,m,a` = `a - n*m`, fused. `C/` = C integer division (truncates toward zero).
@@ -82,7 +82,7 @@ x2 = x1 ; x1 = x ; y2 = y1 ; y1 = y
 ```
 putSample always calls it with n = 1.
 
-Coefficients as computed by `beat/uba`, listed as (b0, b1, b2, a1, a2) in hex. Use them to
+Coefficients as computed by `engines/go/beat/uba`, listed as (b0, b1, b2, a1, a2) in hex. Use them to
 check a reimplementation.
 
 ```

@@ -1,7 +1,7 @@
 # 03 — Focus stage (`BALibWrapper::CalcBeatPos_Focus`) and its legacy dependencies
 
-Implementation: `beat/focus` (`focus.go` path A, `adjust.go` UnitBeatAdjust::analyze,
-`tail.go` the tail) and `beat/uba` (envelopes, integrals, GetOffsetCalc). Sub-specs: `03b-uba-envelope.md` (UnitBeatAdjust envelope, integrals,
+Implementation: `engines/go/beat/focus` (`focus.go` path A, `adjust.go` UnitBeatAdjust::analyze,
+`tail.go` the tail) and `engines/go/beat/uba` (envelopes, integrals, GetOffsetCalc). Sub-specs: `03b-uba-envelope.md` (UnitBeatAdjust envelope, integrals,
 GetOffsetCalc), `03c-uba-adjust.md` (UnitBeatAdjust::analyze), `03d-focus-tail.md`
 (the end of path A after UnitBeatAdjust::analyze).
 All addresses are in the arm64 slice of 7.2.14. Notation: `f32` = IEEE single, `f64` = double,
@@ -136,7 +136,7 @@ deterministic). [V] harness probes at 0x10118025c/0x101180264 on collection trac
 past-end reads return ML pos (e.g. beats[111] = 2619981 = ml[111].pos); both flags 0 in the app
 (probe 0x101180784, w27/w19). v0 used to raise IndexError here; with the stale read the
 pre-UBA grid (probe 0x1011820e4) and the final PQTZ are bit-exact. Regression data:
-`beat/focus/testdata/collection.tar.gz` (focus.json: ML beats, legacy scalars, app grid / Focus
+`engines/go/beat/focus/testdata/collection.tar.gz` (focus.json: ML beats, legacy scalars, app grid / Focus
 output; from v0 `tests/golden/collection/`).
 
 ### A13 positions from P — 0x101180e48
@@ -279,16 +279,16 @@ Other r2 `var_*` names in this function should be cross-checked with objdump bef
 
 ## 7. Implementation notes and tests
 
-`beat/focus` follows the binary where the reference would read out of range or never
+`engines/go/beat/focus` follows the binary where the reference would read out of range or never
 terminate, and reports it as an error instead of crashing or hanging: `ErrPathB` (path B, hendou or
 non-4/4, not implemented), `ErrTailShort` (tail with fewer than 14 beats reads past the numBar
 vector), `ErrIndex` (another out-of-range read), `ErrScanHang` (bpmAdjust scan that never ends,
 03c §3) and `ErrNeedUBA` (a step that needs the UnitBeatAdjust envelopes was called without them).
-`beat/ba2` follows the arm64 binary on inputs that make an exact reference crash: IEEE
+`engines/go/beat/ba2` follows the arm64 binary on inputs that make an exact reference crash: IEEE
 inf/NaN for float division by zero, `sdiv` by 0 = 0, C `%` semantics; a negative list index wraps
 from the end like the v0 reference did.
 
-The tests of `beat/uba`, `ba2` and `focus` have two tiers.
+The tests of `engines/go/beat/uba`, `ba2` and `focus` have two tiers.
 
 * **Short** (`god test -short`, committed data only): a deterministic integer click-track
   synthesizer (`internal/fixture.Click`) feeds each stage, and the results are compared with
@@ -310,5 +310,5 @@ The tests of `beat/uba`, `ba2` and `focus` have two tiers.
 | `RB_BIA_UNITS` | `.cache/ba2bia_units.json` | gapCorrect, findNearPos and decision vectors (v0 `re/dump_ba2_units.py`) |
 | `RB_FOCUS_CASES` | `.cache/focus_cases` | perturbed analyzeFocus, UnitBeatAdjust::analyze, tail, findpeaks, findBeatPositionForBeat and offsetBeatPosition cases (v0 `re/focus_cases.py`) |
 
-`beat/uba` `TestLibm` (macOS only) checks the embedded `__sincos_stret` and `sinh`
+`engines/go/beat/uba` `TestLibm` (macOS only) checks the embedded `__sincos_stret` and `sinh`
 values against the local Apple libm; `RB_GEN_LIBM=1` regenerates `libmtab.go`.

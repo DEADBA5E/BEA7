@@ -1,7 +1,7 @@
 # 02 — DBN / HMM downbeat tracker (C++ madmom port)
 
 Scope: `madmom::downbeat_tracking` and helpers in rekordbox 7.2.14 (arm64, unstripped). Everything below
-comes from static analysis (r2/r2ghidra). Implementation: `beat/dbn`; the static tables are read
+comes from static analysis (r2/r2ghidra). Implementation: `engines/go/beat/dbn`; the static tables are read
 from the app by `assets` (01-input-and-model.md §8). v0 also had a Python reference
 (`rbbeat/dbn.py`), against which the self-check in §8 was run; it is not ported.
 
@@ -92,7 +92,7 @@ checked in v0 against madmom/numpy). The table is therefore a dump from Python m
 `num_tempi` ∈ {54, 60, None} all give the same result. As a consequence:
 - The app's numerics here equal numpy's (pairwise `np.sum` and numpy `exp`). NumCpp's own
   `exponential_transition` (sequential sum) is dead code.
-- `beat/dbn` uses the app's tables as they are (`assets.Tables`, SHA-256 pinned by
+- `engines/go/beat/dbn` uses the app's tables as they are (`assets.Tables`, SHA-256 pinned by
   `assets.TablesDigest`), so it shares the app's behaviour, including the same table for any bar length.
   The double log of the 20036 probabilities and of `1/N` is `fp.LogFixed` plus `log_exceptions.go`, the 21
   inputs where it differs from Apple libm `log`; the darwin test `TestFixedLogs/apple` proves equality on
@@ -203,9 +203,9 @@ Stock madmom with defaults (`[3,4]`, 55–215) gave the same beats on these trac
 2 s for 17k frames; the back-pointers are stored as uint16 (states < 65536).
 
 Deviations 3 and 4 only change the decoded path on near-ties. That is rare but possible, and
-`beat/dbn` reproduces the app order exactly.
+`engines/go/beat/dbn` reproduces the app order exactly.
 
-Go verification (`beat/dbn`): `TestWired/track` decodes rekordbox's own activations of the 16
+Go verification (`engines/go/beat/dbn`): `TestWired/track` decodes rekordbox's own activations of the 16
 Wired tracks (60 s windows, model8) to the app's beats bit for bit (16/16, recorded digests in
 `testdata/wired.json`; activations from the v0 stage dumps, `$RB_STAGES`), and `TestTracker/synthetic*`
 replays 29 degenerate and short random activation sets (`testdata/cases.bin`). Speed: about 0.2 s per 6000

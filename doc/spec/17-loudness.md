@@ -146,7 +146,7 @@ Go; rekordbox needs a beat grid to report, so silence was not run through fullh]
 
 ## 5. Verification
 
-* fullh (rekordbox/csrc/fullh.c §2b) is the reference; its gain and peak equal master.db.
+* fullh (engines/rekordbox/csrc/fullh.c §2b) is the reference; its gain and peak equal master.db.
 * Bit-identical LUFS, SamplePeak, AutoGainDB, Gain and Peak to fullh on the 16 Wired CD MP3s,
   43 library tracks (12 M4A including the HE-AAC ones, 14 MP3, 17 FLAC) and four synthetic
   signals (stereo 44.1 kHz with gated silence and a relative-gated section, mono 48 kHz, loud

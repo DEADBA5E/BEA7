@@ -5,7 +5,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/plugin/pb"
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
 )
 
 func stagesToPB(s []backend.Stage) []pb.Stage {

@@ -1,6 +1,6 @@
 # 06 — Legacy BPM / beat decision: `BeatAnalyzer_2_0::peakss::BeatInfoAnalyzer`
 
-Implementation: `beat/ba2` (`beatinfo*.go`). arm64 addresses, rekordbox 7.2.14.
+Implementation: `engines/go/beat/ba2` (`beatinfo*.go`). arm64 addresses, rekordbox 7.2.14.
 Notation as in 03-focus.md: `trunc`=fcvtzs, `frinta`=round half away, `fma(a,b,c)`=a·b+c single
 rounding; ARM `FMSUB d=a−n·m`, `FNMSUB d=n·m−a`. f32 / f64 as stated. Tags: **[V]** read from asm,
 **[A]** assumption.

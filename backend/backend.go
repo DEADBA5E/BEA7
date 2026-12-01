@@ -6,8 +6,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
-	"github.com/DEADBA5E/DEADBEA7/loudness"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/loudness"
 )
 
 type Stage int

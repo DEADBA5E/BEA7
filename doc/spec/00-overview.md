@@ -55,10 +55,10 @@ backends (`-a go -b rekordbox` by default) on files and prints it.
   (1024/2048/4096, hop 441) → filterbank → log → positive spectral difference (madmom
   `RNNDownBeatProcessor` front end, 314-dim) → 3 stacked BiLSTM → Dense softmax. model7 and model8
   share the front end and differ in weights; the app uses model8. Pure-Go bit-exact evaluation:
-  `12-model-numerics.md` (`beat/beatnet`).
+  `12-model-numerics.md` (`engines/go/beat/beatnet`).
 - Paths: `db::DatabaseMediator::GetBeatDetectModelNo{7,8}DirectoryPath()` @ 0x10149e698 / 0x10149e74c.
 - `Resources/vd_param.pb` is encrypted (vocal detection). `models/detect_cue_model` holds the auto-cue
-  networks (`11-autocue.md`, `cue/model`); `models/embed_model` is unrelated.
+  networks (`11-autocue.md`, `engines/go/cue/model`); `models/embed_model` is unrelated.
 
 ## Pipeline (arm64 addresses)
 
@@ -101,27 +101,27 @@ the range does not enter any earlier stage.
 
 | Spec | Stage | Package |
 |------|-------|---------|
-| [01-input-and-model.md](01-input-and-model.md) | audio file → PCM → model input window and activations | `beat/frontend`, `pipeline` |
-| [02-dbn.md](02-dbn.md) | DBN/HMM downbeat tracker | `beat/dbn` |
-| [03-focus.md](03-focus.md) | Focus stage and its legacy dependencies | `beat/focus` |
-| [03b-uba-envelope.md](03b-uba-envelope.md) | UnitBeatAdjust envelopes, `getOffsetCalc` | `beat/uba` |
-| [03c-uba-adjust.md](03c-uba-adjust.md) | UnitBeatAdjust BPM fine-tune and beat adjust | `beat/focus` |
-| [03d-focus-tail.md](03d-focus-tail.md) | Focus path A tail: downbeat re-selection | `beat/focus` |
-| [04-beatlist-bpm-grid.md](04-beatlist-bpm-grid.md) | beat list, BPM, `convertToMicrosec`, PQTZ/PQT2 | `beat/grid` |
-| [05-ba2-frontend.md](05-ba2-frontend.md) | BeatAnalyzer_2_0 front end | `beat/ba2` |
-| [06-ba2-beatinfo.md](06-ba2-beatinfo.md) | legacy BPM / beat decision | `beat/ba2` |
-| [07-ba2-envelope-maker.md](07-ba2-envelope-maker.md) | UnitEnvelopeMaker | `beat/ba2` |
-| [08-mpg123.md](08-mpg123.md) | MP3 input, libmpg123 1.15.3 | `audio/mp3`, `audio/mpg123` |
-| [09-key.md](09-key.md) | key | `key` |
-| [10-phrase.md](10-phrase.md) | phrase / song structure (PSSI) | `phrase` |
-| [11-autocue.md](11-autocue.md) | auto cue | `cue`, `cue/model` |
-| [12-model-numerics.md](12-model-numerics.md) | detect_beat model in pure Go (TF 2.16.1 arithmetic) | `beat/beatnet` |
-| [13-aac.md](13-aac.md) | M4A/MP4 AAC and FLAC input, reader-side resampling | `audio/m4a`, `audio/flac`, `audio/resample` |
-| [13-full-harness.md](13-full-harness.md) | the `rekordbox` backend | `rekordbox` |
+| [01-input-and-model.md](01-input-and-model.md) | audio file → PCM → model input window and activations | `engines/go/beat/frontend`, `engines/go/pipeline` |
+| [02-dbn.md](02-dbn.md) | DBN/HMM downbeat tracker | `engines/go/beat/dbn` |
+| [03-focus.md](03-focus.md) | Focus stage and its legacy dependencies | `engines/go/beat/focus` |
+| [03b-uba-envelope.md](03b-uba-envelope.md) | UnitBeatAdjust envelopes, `getOffsetCalc` | `engines/go/beat/uba` |
+| [03c-uba-adjust.md](03c-uba-adjust.md) | UnitBeatAdjust BPM fine-tune and beat adjust | `engines/go/beat/focus` |
+| [03d-focus-tail.md](03d-focus-tail.md) | Focus path A tail: downbeat re-selection | `engines/go/beat/focus` |
+| [04-beatlist-bpm-grid.md](04-beatlist-bpm-grid.md) | beat list, BPM, `convertToMicrosec`, PQTZ/PQT2 | `engines/go/beat/grid` |
+| [05-ba2-frontend.md](05-ba2-frontend.md) | BeatAnalyzer_2_0 front end | `engines/go/beat/ba2` |
+| [06-ba2-beatinfo.md](06-ba2-beatinfo.md) | legacy BPM / beat decision | `engines/go/beat/ba2` |
+| [07-ba2-envelope-maker.md](07-ba2-envelope-maker.md) | UnitEnvelopeMaker | `engines/go/beat/ba2` |
+| [08-mpg123.md](08-mpg123.md) | MP3 input, libmpg123 1.15.3 | `engines/go/audio/mp3`, `engines/go/audio/mpg123` |
+| [09-key.md](09-key.md) | key | `engines/go/key` |
+| [10-phrase.md](10-phrase.md) | phrase / song structure (PSSI) | `engines/go/phrase` |
+| [11-autocue.md](11-autocue.md) | auto cue | `engines/go/cue`, `engines/go/cue/model` |
+| [12-model-numerics.md](12-model-numerics.md) | detect_beat model in pure Go (TF 2.16.1 arithmetic) | `engines/go/beat/beatnet` |
+| [13-aac.md](13-aac.md) | M4A/MP4 AAC and FLAC input, reader-side resampling | `engines/go/audio/m4a`, `engines/go/audio/flac`, `engines/go/audio/resample` |
+| [13-full-harness.md](13-full-harness.md) | the `rekordbox` backend | `engines/rekordbox` |
 | [14-fp.md](14-fp.md) | floating-point semantics, Apple libm in portable Go | `fp` |
-| [15-waveform-mono.md](15-waveform-mono.md) | mono waveforms PWAV, PWV2, PWV3 | `waveform` |
-| [16-waveform-color.md](16-waveform-color.md) | colour and 3-band waveforms PWV4–PWV7, PWVC | `waveform` |
-| [17-loudness.md](17-loudness.md) | loudness, auto gain (libebur128) | `loudness` |
+| [15-waveform-mono.md](15-waveform-mono.md) | mono waveforms PWAV, PWV2, PWV3 | `engines/go/waveform` |
+| [16-waveform-color.md](16-waveform-color.md) | colour and 3-band waveforms PWV4–PWV7, PWVC | `engines/go/waveform` |
+| [17-loudness.md](17-loudness.md) | loudness, auto gain (libebur128) | `engines/go/loudness` |
 | [18-backends.md](18-backends.md) | backend interface, plugin protocol, conformance | `backend`, `backend/plugin`, `backend/backendtest` |
 
 Supported input: MP3, FLAC and M4A/MP4 (AAC-LC and HE-AAC; AudioToolbox on macOS, FFmpeg on Linux).
@@ -175,15 +175,15 @@ is missing:
 | Data | How tests find it | Used by |
 |------|-------------------|---------|
 | rekordbox 7 install (weights, tracker tables) | `/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`; or an exported asset pack in `RB_ASSETS`, or a build with `-tags embedassets` | every whole-track test, `assets` |
-| rekordbox 7.2.20.0354 on macOS arm64 | as above | the `rekordbox` backend (built as a plugin into `.cache/plugins`): `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `backend/backendtest`, `rekordbox`, `rekordbox/internal/research` |
-| Wired CD audio | `RB_WIRED` (a directory with the 16 MP3s); else `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`; else `os.UserCacheDir()/deadbea7/wired`, downloaded there from the Internet Archive (SHA-256 checked) only when a test needs it and the rekordbox assets are present, or `RB_WIRED_DOWNLOAD=1` | `analyze`, `backend/backendtest`, `pipeline`, `audio/mpg123`, `rekordbox` |
-| collection FLACs | found by size and SHA-256 under `RB_COLLECTION` (default `~/Music`) | `analyze` and `pipeline` `TestCollection` |
-| proof-of-concept stage dumps | `RB_STAGES`, else `.cache/stages` (a symlink to DEADBEA7-v0's `.cache`, gitignored) | deep per-stage comparisons in `audio/pcm`, `beat/*`, `key`, `phrase`, `cue`, `cue/model`, and the dump cross-check in `pipeline` |
+| rekordbox 7.2.20.0354 on macOS arm64 | as above | the `rekordbox` backend (built as a plugin into `.cache/plugins`): `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `backend/backendtest`, `engines/rekordbox`, `engines/rekordbox/internal/research` |
+| Wired CD audio | `RB_WIRED` (a directory with the 16 MP3s); else `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`; else `os.UserCacheDir()/deadbea7/wired`, downloaded there from the Internet Archive (SHA-256 checked) only when a test needs it and the rekordbox assets are present, or `RB_WIRED_DOWNLOAD=1` | `analyze`, `backend/backendtest`, `engines/go/pipeline`, `engines/go/audio/mpg123`, `engines/rekordbox` |
+| collection FLACs | found by size and SHA-256 under `RB_COLLECTION` (default `~/Music`) | `analyze` and `engines/go/pipeline` `TestCollection` |
+| proof-of-concept stage dumps | `RB_STAGES`, else `.cache/stages` (a symlink to DEADBEA7-v0's `.cache`, gitignored) | deep per-stage comparisons in `engines/go/audio/pcm`, `engines/go/beat/*`, `engines/go/key`, `engines/go/phrase`, `engines/go/cue`, `engines/go/cue/model`, and the dump cross-check in `engines/go/pipeline` |
 | other proof-of-concept recordings | `RB_BIA_CASES`/`RB_BIA_UNITS` (`.cache/ba2bia*`), `RB_FOCUS_CASES` (`.cache/focus_cases`), `RB_KEY_COLLECTION`, `RB_CUE_COLLECTION`, `RB_SRC_TABLES` | exhaustive legacy-BPM, Focus, key, cue and resampler case sets |
-| opt-ins | `RB_EXHAUSTIVE` (2^32 sweeps), `RB_GEN`, `RB_GEN_LIBM`, `RB_DUMP`, `RB_LIBM_SCALE` | `fp`, `beat/beatnet`, table generators |
+| opt-ins | `RB_EXHAUSTIVE` (2^32 sweeps), `RB_GEN`, `RB_GEN_LIBM`, `RB_DUMP`, `RB_LIBM_SCALE` | `fp`, `engines/go/beat/beatnet`, table generators |
 
 Every analysis stage has a heavy end-to-end check that needs only the Wired audio, a rekordbox
-install and the committed goldens: decode (`audio/mpg123` and `pipeline`, PCM
+install and the committed goldens: decode (`engines/go/audio/mpg123` and `pipeline`, PCM
 digests), legacy beat analysis, offset, model, tracker and Focus (`pipeline` stage digests),
 beat grid, key, phrase and auto cue (`analyze` against the app's tags and DB rows), and the
 `rekordbox` backend against both. The stage-dump tests go deeper (every intermediate buffer) but
@@ -191,4 +191,4 @@ only run where the proof of concept's dumps exist.
 
 The proof of concept's runtime harness (`re/harness/`, which drove `BALibWrapper` and probed the
 binary with breakpoints) is replaced by `rekordbox` (the full analysis) and
-`rekordbox/internal/research` (stage-level probes); see `13-full-harness.md`.
+`engines/rekordbox/internal/research` (stage-level probes); see `13-full-harness.md`.

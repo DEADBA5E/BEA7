@@ -3,7 +3,7 @@ package analyze
 import (
 	"testing"
 
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
 )
 
 func TestNewResult(t *testing.T) {

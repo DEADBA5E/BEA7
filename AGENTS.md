@@ -1,6 +1,6 @@
 # AGENTS
 
-DEADBEA7 reproduces rekordbox 7.2.14's track analysis (beat grid, BPM, key, phrase, auto cue) bit for bit. The `analyze` package has two backends with the same result type: `go`, pure Go and the default, and `rekordbox`, which runs the installed app's own code headlessly (macOS arm64 only) for comparison. Both implement the `backend` interface; `rekordbox` runs only as a plugin over `contract/backend.proto` (doc/spec/18-backends.md).
+DEADBEA7 reproduces rekordbox 7.2.14's track analysis (beat grid, BPM, key, phrase, auto cue) bit for bit. The `analyze` package has three backends with the same result type, each engine under `engines/`: `go` (`engines/go`), pure Go and the default; `rekordbox` (`engines/rekordbox`), which runs the installed app's own code headlessly (macOS arm64 only) for comparison; and `ml` (`backend/ml`), which runs csquared's ML engine (`engines/ml`, its own module) and is not held to the goldens. All implement the `backend` interface; `rekordbox` and `ml` run only as plugins over `contract/backend.proto` (doc/spec/18-backends.md).
 
 Every stage is documented in `doc/spec/` (start at `00-overview.md`). Changes must keep both backends matching the goldens in `internal/golden` exactly.
 

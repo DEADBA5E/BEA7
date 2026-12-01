@@ -1,10 +1,10 @@
-# 12 — detect_beat model numerics: pure-Go TF 2.16.1 (beat/beatnet)
+# 12 — detect_beat model numerics: pure-Go TF 2.16.1 (engines/go/beat/beatnet)
 
 Scope: `serving_default` of `models/detect_beat/model7` and `model8` (the call described in
 01-input-and-model.md §3) evaluated in pure Go with the exact float32 arithmetic of TensorFlow
 2.16.1 CPU on Apple Silicon macOS as rekordbox runs it (bundled C library, intra = inter =
 `hardware_concurrency()`, soft placement; = pip `tensorflow==2.16.1` macOS arm64 wheel, bit for bit).
-Implementation: `beat/beatnet` (no cgo). The TF references were generated in v0 with pip TF
+Implementation: `engines/go/beat/beatnet` (no cgo). The TF references were generated in v0 with pip TF
 (`re/beatnet/tf_reference.py` in DEADBEA7-v0) and are pinned here as digests (§8).
 
 Legend as elsewhere: **[V]** read from code (TF/Eigen/DUCC sources, the compiled wheel), **[E]**
@@ -170,7 +170,7 @@ and ±1e-42 (subnormal input, flushed) noise; ±1e3 noise; int16-quantised noise
 Speed (model only): macOS 0.44 s per 60 s window (model7 chunks 0.5 s per 6000 frames); Linux
 amd64 (12 threads, AVX2) 0.83–0.89 s; arm64 VM (4 vCPU) 1.73 s.
 
-### 8.2 This repository (`beat/beatnet` tests)
+### 8.2 This repository (`engines/go/beat/beatnet` tests)
 
 The TF and rekordbox references above are pinned as SHA-256 digests; the inputs that cannot be
 committed come from the v0 stage dumps (`$RB_STAGES`, each input checked against its recorded digest)

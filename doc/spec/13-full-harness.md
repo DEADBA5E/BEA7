@@ -7,7 +7,7 @@ code. We supply no decoded PCM, beats or model outputs. It is the independent re
 backend is checked against.
 
 Go: `rekordbox` (runtime setup, the `fullh` driver, result parsing),
-`rekordbox/internal/research` (the stage drivers and in-process probe/trace tools, §8). In v0 this was
+`engines/rekordbox/internal/research` (the stage drivers and in-process probe/trace tools, §8). In v0 this was
 `re/harness/` (`make_dylib.py`, `fullh.c`, `ba2h.c`, …) built by hand with Python and lief.
 
 Markers: [V] verified bit-exact against the app's own output (golden ANLZ + DB rows).
@@ -270,7 +270,7 @@ The TF SavedModel is reloaded by every `madmom::analyze` call.
   run here). Sample rates other than 44.1/48 kHz were not exercised.
 * Second-generation cue Kinds (re-analysis appends 6..9) and non-default auto-cue settings.
 
-## 8. Research drivers (`rekordbox/internal/research`)
+## 8. Research drivers (`engines/rekordbox/internal/research`)
 
 The stage drivers of the reverse-engineering work, embedded the same way and compiled into a runtime
 dir by `research.Build(ctx, rt)` (binaries land next to `librb.dylib`; `TestBuild` builds them all and

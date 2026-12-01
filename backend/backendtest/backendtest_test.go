@@ -12,8 +12,8 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/backendtest"
 	"github.com/DEADBA5E/DEADBEA7/backend/plugin"
-	"github.com/DEADBA5E/DEADBEA7/pipeline"
-	"github.com/DEADBA5E/DEADBEA7/rekordbox"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/pipeline"
+	"github.com/DEADBA5E/DEADBEA7/engines/rekordbox"
 )
 
 func TestConformance(t *testing.T) {
