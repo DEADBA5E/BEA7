@@ -1,0 +1,42 @@
+{
+  "base": "a24d484577f54743d2a5e663705003520d5e45b8",
+  "commit": "689b2684d1602819db8d372e9fd8608ac4ae915e",
+  "cost_usd": 2.5896566,
+  "findings": [
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 105,
+      "message": "The compiled-in sha256 is only checked when the downloaded manifest says its version is ml-v0.3.3. GitHub release assets can be replaced, so a manifest at the pinned tag that names any other version skips the pin and installs whatever archive and checksum it lists, then runs it. When in.release == Release, require m.Version == Release and a matching pin. No test covers this path: every test uses release \"ml-test\", where the pin never applies.",
+      "severity": "blocking"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 128,
+      "message": "m.Version comes from the network and is joined into filesystem paths without validation (here and in in.root). With DEADBEA7_ML_RELEASE=latest there is no pin, so a version like \"../x\" moves the extracted runtime outside DEADBEA7_ML_DIR. Reject versions that are not a single clean path element.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 233,
+      "message": "The symlink check is lexical and ignores symlinks extracted earlier in the same archive. For example, `top/d -\u003e .` followed by `top/d/e -\u003e ../..` passes the check, and a later `top/e/x` entry then writes outside dst. MkdirAll and OpenFile follow those links. The tests suggest the escape guard is meant to hold, so resolve symlinks already on disk, or refuse paths that pass through a symlink.",
+      "severity": "advice"
+    },
+    {
+      "file": "go.mod",
+      "line": 59,
+      "message": "The main module now requires github.com/csquared/deadalyze v0.0.0 and satisfies it only through `replace =\u003e ./engines/ml`. Replace directives are ignored in dependents, so any module that requires DEADBEA7 can no longer resolve its module graph. If DEADBEA7 is consumed as a library, vendor the client package into the main module or publish deadalyze.",
+      "severity": "advice"
+    },
+    {
+      "file": "engines/ml/.github/workflows/test.yml",
+      "line": 0,
+      "message": "GitHub reads workflows only from the repository's top-level .github, so the grafted test and bundle-release workflows never run here. engines/ml is also a separate module, so `god test ./...` skips its Go tests too. The engine code the ml backend depends on is therefore not tested in this repo; wire it into CI or the god test run, or say in the commit message that it is reference-only.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds an `ml` backend plugin that downloads csquared's pinned ML engine release, verifies it and runs it for the Beats and Key stages. The conversion code and the plugin wiring look right. The release pin can be bypassed by editing one field in the release manifest, and the main module now uses a replace directive that breaks anyone who imports DEADBEA7.",
+  "tree": "6ef024ee9ff207616817ee937b3976f98a6cba6e",
+  "version": 1
+}
