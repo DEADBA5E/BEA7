@@ -1,0 +1,24 @@
+{
+  "base": "52a49cf8f204cfa4b10995a9fcd97dfa915d4817",
+  "commit": "30254b85f2d2b8510512171c0a5f86477143bb3a",
+  "cost_usd": 0.462774,
+  "findings": [
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 268,
+      "message": "Hard-link targets only get a text check with `inside`, never `noSymlinkParent`, and symlink targets are also checked as text. A crafted archive can chain links: for example, `a/y -\u003e ..` plus `a/z -\u003e y/../..` resolves above `dst`. A hard link through `z` then exposes a file outside the bundle. Run `noSymlinkParent` on the hard-link target and add a hard-link case to the install tests; the pinned sha256 makes this hardening rather than an open hole.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/ml.go",
+      "line": 43,
+      "message": "With `DEADCA7_BUNDLE` set, `Info` reports the bundle manifest's version, and the stage cache treats that as cacheable. A locally rebuilt engine that keeps the release version (or reuses `ml-v0.3.3`) will be served stale cached grids and keys. Consider marking a version from `DEADCA7_BUNDLE` as non-cacheable, for example by adding `+dirty` or returning \"\", like other local builds.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds an `ml` backend plugin. It downloads csquared's ML engine at a pinned version, checks its sha256, and uses the engine for the beat grid and key. The grid and key conversions, the error paths and the dependency bumps (which come from deadalyze's go.mod) look right. The two findings harden archive extraction and stage caching; neither blocks the change.",
+  "tree": "a8bedfa9e4b5604fd628be6722ed60a283464fea",
+  "version": 1
+}
