@@ -4,7 +4,7 @@ DEADBEA7 reproduces rekordbox 7.2.14's track analysis (beat grid, BPM, key, phra
 
 Every stage is documented in `doc/spec/` (start at `00-overview.md`). Changes must keep both backends matching the goldens in `internal/golden` exactly.
 
-Never commit rekordbox binaries, model weights, decompiled code or audio. Tests that need them skip with a reason when they're missing; run the full `god test` on a Mac with rekordbox installed before pushing.
+Never commit rekordbox binaries, model weights, decompiled code or audio (test audio under `engines/ml` is the exception). Tests that need them skip with a reason when they're missing; run the full `god test` on a Mac with rekordbox installed before pushing.
 
 Numerics must give identical bits on every platform (doc/spec/14-fp.md): block implicit fused multiply-add with an explicit conversion, `float64(x*y)`, and call `fp.FMA`/`fp.FMA32` where rekordbox fuses; never use `math.Log`, `Exp`, `Sin`, `Pow` and other standard-library transcendentals outside tests (use `fp` or embedded Apple-libm tables); convert floats to ints with `fp.Fcvtzs32`/`Fcvtzs64`, never a bare `int32(x)` on values that may be out of range or NaN. `god vet` rejects the transcendentals and `god test` rejects implicit fusion.
 

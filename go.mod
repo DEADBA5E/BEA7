@@ -5,6 +5,7 @@ go 1.27.3
 require (
 	github.com/DEADBA5E/C0DE v0.0.0-20261130143728-72aafe024f32
 	github.com/cockroachdb/errors v1.14.0
+	github.com/csquared/deadalyze v0.0.0-20261017075218-24f3132bc70b
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.8.0
 	github.com/mewkiz/flac v1.0.14
@@ -44,9 +45,9 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261130183617-828f6ef09496 // indirect
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.6.2 // indirect
-	modernc.org/libc v1.74.4 // indirect
+	modernc.org/libc v1.75.4 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.11.0 // indirect
+	modernc.org/memory v1.12.1 // indirect
 )
 
 tool (

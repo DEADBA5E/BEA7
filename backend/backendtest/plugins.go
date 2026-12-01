@@ -45,7 +45,7 @@ func buildPlugins() (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(tmp)
-	cmd := exec.Command("go", "build", "-o", tmp+string(filepath.Separator), "./cmd/deadbea7-backend-go", "./cmd/deadbea7-backend-rekordbox")
+	cmd := exec.Command("go", "build", "-o", tmp+string(filepath.Separator), "./cmd/deadbea7-backend-go", "./cmd/deadbea7-backend-ml", "./cmd/deadbea7-backend-rekordbox")
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", errors.Newf("build the backend plugins: %v: %s", err, out)

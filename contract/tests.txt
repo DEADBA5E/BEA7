@@ -267,6 +267,30 @@ github.com/DEADBA5E/DEADBEA7/backend/backendtest_test
     go-plugin [slow]
     mixed [slow]
     rekordbox-plugin [slow]
+github.com/DEADBA5E/DEADBEA7/backend/ml
+  TestML
+    convert
+      bad-grid
+      bad-key
+      bpm-range
+      camelot
+      grid
+      no-key
+      unimplemented
+    engine [slow]
+      analyze
+    install
+      absolute-symlink
+      bad-version
+      checksum
+      dangling-symlink
+      escape
+      escape-symlink
+      hardlink-chain
+      latest
+      symlink-chain
+      symlink-chain-target
+      version-mismatch
 github.com/DEADBA5E/DEADBEA7/backend/plugin_test
   TestFind
     find

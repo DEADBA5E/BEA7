@@ -2,13 +2,14 @@
 
 A backend turns an audio file into rekordbox's analysis: the beat grid, key, phrases, auto cues,
 waveforms and loudness. `analyze.File` picks one by name and converts its answer into the one
-`analyze.Result`. Two backends ship with DEADBEA7, and both go through the same interface, so the
+`analyze.Result`. Three backends ship with DEADBEA7, and all go through the same interface, so the
 interface is tested by the backends we rely on before anyone else writes one:
 
 | Name        | Runs as                                                    | Implementation |
 |-------------|------------------------------------------------------------|----------------|
 | `go`        | in-process (default), or the plugin `deadbea7-backend-go`  | `pipeline.DefaultBackend()` |
 | `rekordbox` | the plugin `deadbea7-backend-rekordbox` only               | `rekordbox.Backend()` (`13-full-harness.md`) |
+| `ml`        | the plugin `deadbea7-backend-ml` only                      | `ml.New()`, below |
 
 Any other name is looked up as a plugin, so a third-party backend is an executable named
 `deadbea7-backend-<name>`: `deadbea7 analyze -backend <name>`, `deadbea7 compare -a go -b <name>`.
@@ -234,3 +235,33 @@ The cache works through per-stage calls, so it needs a backend that has them. Wi
 - The `rekordbox` plugin is a persistent process, but it still starts one `fullh` per track, which
   loads the app's analysis code each time (`13-full-harness.md`). Keeping one rekordbox runtime
   loaded across tracks needs the app's static analysis state reset between tracks.
+
+## The `ml` backend (`backend/ml`)
+
+`ml` runs csquared's ML engine (`engines/ml`, grafted from
+[csquared/DEADBEA7](https://github.com/csquared/DEADBEA7) with its history): BeatNet and Beat This
+arbitrated into a grid, and a madmom CNN key. It answers `Beats` and `Key`, whole-track and as
+per-stage calls, so `-stage beats=ml` runs every other stage on `go` against the ML grid. It is a
+different analyzer, so it does not match the goldens and is not in `TestConformance`; compare it
+with `deadbea7 compare -a go -b ml`.
+
+- **Runtime**: the engine's GitHub release, never rebuilt here. On first use the plugin fetches the
+  release's `manifest.json`, downloads its platform's archive (`darwin/arm64`, `linux/amd64`, about
+  1.7 GB), checks the sha256 and extracts it under `$DEADBEA7_ML_DIR` (default
+  `<user cache>/deadbea7/ml/<version>`). The release is pinned (`ml.Release`, with its archives'
+  sha256 compiled in); `$DEADBEA7_ML_RELEASE` picks another tag or `latest`, and
+  `$DEADCA7_BUNDLE` uses an extracted bundle as is. A pinned release must answer its own tag
+  with the compiled-in sha256; versions with path separators or `..` are refused, and so are
+  archive entries under a symlink the archive made, hard links to anything but a file already
+  extracted, and symlinks that do not resolve inside the bundle. Under `latest` the version is
+  the installed bundle's, and empty (not cacheable) until it is installed; a `$DEADCA7_BUNDLE`
+  version gets `+dirty`, so its stages are not cached.
+- **Client**: the engine's Go client comes from csquared's published module
+  (`github.com/csquared/deadalyze`) at the commit grafted under `engines/ml`, not a local
+  `replace`, so `go install …@latest` keeps working; bump both together.
+- **Request**: the BPM range becomes the engine's `min_bpm`/`max_bpm` (`grid.BPMRangeList`).
+  Per-stage calls read `Audio.Source`, not the shared PCM: the engine decodes with its own ffmpeg.
+- **Result**: BPM×100 is the engine's BPM rounded; beats keep their number in the bar and whole
+  milliseconds (µs remainder 0) on the rekordbox timeline; beats before 0 ms are dropped. The
+  Camelot key becomes the key code (8B is C, 8A is A minor).
+- **Concurrency**: one engine process at a time; it loads the models on the device itself.
