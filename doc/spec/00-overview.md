@@ -169,7 +169,7 @@ matches the 7.2.14 goldens exactly (16/16 Wired tracks, every field).
 ## Test tiers and the data they need
 
 `god test -short` (CI, every platform) uses only committed fixtures and must stay within 100 ms per
-test and 2 s per package. `god test` adds the heavy tiers, each skipping with a reason when its data
+test and 5 s per package (`.config/god.jsonc`). `god test` adds the heavy tiers, each skipping with a reason when its data
 is missing:
 
 | Data | How tests find it | Used by |
