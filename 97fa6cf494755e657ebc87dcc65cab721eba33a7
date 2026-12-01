@@ -1,0 +1,24 @@
+{
+  "base": "52a49cf8f204cfa4b10995a9fcd97dfa915d4817",
+  "commit": "cdbe954458565e500234e56d08e739f62331fd1e",
+  "cost_usd": 1.0861592000000002,
+  "findings": [
+    {
+      "file": "go.mod",
+      "line": 48,
+      "message": "Requiring github.com/csquared/deadalyze raises modernc.org/libc from 1.74.4 to 1.75.4 and memory from 1.11.0 to 1.12.1, while modernc.org/sqlite stays at 1.56.0. modernc's sqlite is only supported with the exact libc version in its own go.mod, so internal/masterdb now runs on an untested sqlite/libc pair just because a plugin client was added. Pin libc/memory back to what sqlite requires, or bump sqlite to a release built against libc 1.75.4.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 139,
+      "message": "If the extracted archive's top directory isn't deadca7-ml-\u003cos\u003e-\u003carch\u003e, install still renames it to \u003cdir\u003e/\u003cversion\u003e, then fails the manifest check and leaves that directory behind. Every later install then fails at os.Rename because the target is a non-empty directory, so the backend stays broken until someone deletes the cache by hand. Check for root/manifest.json inside `extracted` before the rename, or remove the renamed directory when that check fails.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds an `ml` backend plugin on csquared's engine and moves the go and rekordbox engines under engines/. The move is clean and the archive hardening is thorough. Two smaller risks: deadalyze raises modernc libc/memory under the unchanged sqlite, and a failed install leaves a broken directory behind.",
+  "tree": "97fa6cf494755e657ebc87dcc65cab721eba33a7",
+  "version": 1
+}
