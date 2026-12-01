@@ -2,7 +2,7 @@
 
 Output: 4 hot cues per analysis run in `djmdCue` (Comment `CUE(Auto)`, Kind 1,2,3,5 = A–D on a
 fresh track). Go: `cue` (`cue.Analyze`), with the two networks evaluated in pure Go by
-`cue/model` (§12). Tags: [V] verified (static analysis + bit-exact runtime match),
+`engines/go/cue/model` (§12). Tags: [V] verified (static analysis + bit-exact runtime match),
 [A] assumed / default-only.
 
 ## 1. Dependencies
@@ -176,7 +176,7 @@ start or the middle (`vbr_chk`). `frm_ck`: template match except the protection 
 extension, length 24..1441. PVBR tables: 16/16 Wired equal the golden ANLZ.
 
 This legacy MPEG library is separate from `FileReadMp3`, the reader that decodes the PCM
-(`audio/mp3` `FrameTable`): its sync search, header validity mask, ID3 handling and
+(`engines/go/audio/mp3` `FrameTable`): its sync search, header validity mask, ID3 handling and
 frame length arithmetic (`(br*144000/fr) & 0xFFFF`, layer I `(br*12000/fr + pad) * 4`) differ,
 so `cue.ScanMpeg` keeps its own scan.
 
@@ -218,7 +218,7 @@ trials changed a raw score at the 2e-6 level, and none changed a cue.
 `[num, ms]`), `mood` and `phrases` (`[beat, kind]`) from the ANLZ EXT PSSI, and `want`, the DB
 rows of the latest generation. v0's `re/cue_collection_jobs.py --collection 330 --seed 7` writes
 it from the local rekordbox database (read-only). The test decodes each file as the app's
-reader does (MP3: `audio/mp3` with `mpg123`; FLAC: `audio/flac`; other rates
+reader does (MP3: `engines/go/audio/mp3` with `mpg123`; FLAC: `engines/go/audio/flac`; other rates
 resampled to the decode rate), feeds `cue.Fed` of it and compares the rows.
 
 ## 11. Open issues
@@ -229,7 +229,7 @@ resampled to the decode rate), feeds `cue.Fed` of it and compares the rows.
   with zeros.
 * M4A/AAC collection tracks are not in the collection check.
 
-## 12. Pure-Go networks (`cue/model`)
+## 12. Pure-Go networks (`engines/go/cue/model`)
 
 `model.Open(fsys, model.Dir)` (the `detect_cue_model` directory of the rekordbox install or an
 exported asset directory, `assets`) parses both ONNX files with a minimal protobuf reader

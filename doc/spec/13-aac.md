@@ -4,8 +4,8 @@ Scope: what the app's readers deliver for `.m4a` / `.mp4` AAC files, up to the L
 that the analysis consumes (beat grid, key, phrase), plus the reader-side sample-rate converter.
 That converter applies to every format whose reader rate is not the decode rate.
 
-Go: `audio/m4a` (FileReadMp4 + decoder backends), `audio/resample`
-(SampleRateConverter), `audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 is
+Go: `engines/go/audio/m4a` (FileReadMp4 + decoder backends), `engines/go/audio/resample`
+(SampleRateConverter), `engines/go/audio/flac` (FileReadFlac, §1.1). The reader wiring of §7 is
 `pipeline.Decode`. In v0 these were `internal/m4a`, `internal/src`,
 `internal/flacread`, `pipeline` and the `tools/m4adump` comparison tool.
 
@@ -41,7 +41,7 @@ tests the extension (`endsWithIgnoreCase`, not the content). The first reader wh
 
 ### 1.1 FileReadFlac [V]
 
-`audio/flac`. libFLAC stream decoder; FLAC is lossless, so any conforming decoder gives the
+`engines/go/audio/flac`. libFLAC stream decoder; FLAC is lossless, so any conforming decoder gives the
 same integers (the Go port uses github.com/mewkiz/flac).
 
 * length = STREAMINFO `total_samples` (FileReadFlac+0x40, metadata callback @0x102838c4c); a stream
@@ -186,7 +186,7 @@ coef[p][j] = (float)((h[up*(j+phase[p]) + up - down*p - 1] * up) * 1.0),  j in 0
 The normalisation flag is 0 (scale 1). j! is exact in double up to 21!, so the order of the
 NEON factorial product does not matter. `sin` and `pow` are Apple libm. The Go port uses correctly
 rounded double-double versions of both, and the coefficient tables are **bit-identical to the app's
-for 22 rate pairs** (v0 `rdh srctab` dumps; `audio/resample` `TestFilter/app` compares
+for 22 rate pairs** (v0 `rdh srctab` dumps; `engines/go/audio/resample` `TestFilter/app` compares
 dumps in `$RB_SRC_TABLES`, and `TestFilter/tables` pins 11 of the tables by digest).
 
 ### 6.3 Streaming (`convertSpecifyingOutputNum` @0x1028b0800, `convolute_fine` @0x1028b2000)

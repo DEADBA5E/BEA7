@@ -11,7 +11,7 @@ import (
 	"github.com/csquared/deadalyze/client"
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
-	"github.com/DEADBA5E/DEADBEA7/loudness"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/loudness"
 )
 
 var stages = []backend.Stage{backend.Beats, backend.Key}

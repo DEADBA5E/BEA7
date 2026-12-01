@@ -1,6 +1,6 @@
 # 15 — Mono waveforms: PWAV, PWV2, PWV3
 
-rekordbox 7.2.20 macOS arm64. Implementation: `waveform/mono.go`, `mono_loud.go`, `mono_zoom.go`,
+rekordbox 7.2.20 macOS arm64. Implementation: `engines/go/waveform/mono.go`, `mono_loud.go`, `mono_zoom.go`,
 `mono_filter.go`. Notation as in 05: `fcvtzs` truncates and saturates, `fma` is fused, `f32`/`f64`.
 
 Legend: **[V]** read from the code instruction by instruction and confirmed bit for bit against the app

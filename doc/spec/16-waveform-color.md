@@ -2,7 +2,7 @@
 
 Output: the ANLZ tags PWV4 (colour preview, 1200 × 6 B), PWV5 (colour detail, 2 B per entry), PWV6
 (3-band preview, 1200 × 3 B), PWV7 (3-band detail, 3 B per entry) and PWVC (3 × u16 normalize
-coefficients). Go: `waveform` (`color`, waveform/color.go; Apple libm in `fp.Cos` / `fp.Sincos`).
+coefficients). Go: `waveform` (`color`, engines/go/waveform/color.go; Apple libm in `fp.Cos` / `fp.Sincos`).
 Tags: **[V]** read from the disassembly and matched bit for bit at run time, **[E]** confirmed
 experimentally, **[A]** assumed.
 
@@ -245,7 +245,7 @@ sincos(x): n even → both kernels with sign (n>>1)&1; n odd → cos = ±sin ker
 ```
 
 Checked against Apple's own `cos` on every float32 `v` in [0, 32768] as `float32(v)·2π/65536`
-(all 1.07e9 inputs, `RB_EXHAUSTIVE=1 go test ./waveform -run TestLibmAppleSweep`), plus a
+(all 1.07e9 inputs, `RB_EXHAUSTIVE=1 go test ./engines/go/waveform -run TestLibmAppleSweep`), plus a
 digest and hand-picked bits on every platform (`TestLibm`).
 
 ## 9. Go
@@ -258,10 +258,10 @@ the reader rate (an `Input` field) for those files.
 
 ## 10. Verification
 
-* **Stages** [E]: `rekordbox/internal/research` `wch <audio> <dir>` runs the app's WaveCreator
+* **Stages** [E]: `engines/rekordbox/internal/research` `wch <audio> <dir>` runs the app's WaveCreator
   alone on the legacy reader and dumps the reader facts, the 18 filters' coefficients, the three
   per-ms arrays, the whole floats, the colour detail u16s, the 3-band whole bytes, the
-  coefficients and the 3-band detail. `RB_WCH=<dir> go test ./waveform -run TestColorStages`
+  coefficients and the 3-band detail. `RB_WCH=<dir> go test ./engines/go/waveform -run TestColorStages`
   compares every stage (dumped: Wired 76160460, the HE-AAC 2× M4As 110633200 and 206113548, and
   a 48 kHz mono WAV with silence).
 * **fullh** [E]: `TestColorWired` (16 Wired MP3s) and `TestColorLibrary` (24 library tracks:

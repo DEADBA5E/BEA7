@@ -113,154 +113,6 @@ github.com/DEADBA5E/DEADBEA7/assets
       no-symtab
       not-macho
       short
-github.com/DEADBA5E/DEADBEA7/audio/flac
-  TestDecode
-    reject
-      not-flac
-      three-channels
-    samples
-      16-bit-mono
-      16-bit-stereo
-      24-bit-stereo
-github.com/DEADBA5E/DEADBEA7/audio/m4a
-  TestASC
-    core
-      he-explicit
-      he-hierarchical
-      lc
-    parse
-      he-explicit
-      he-hierarchical
-      lc
-  TestDecodeFile
-    timeline
-      he-core
-      lc
-  TestParse
-    frames
-      co64
-      he-hierarchical
-      he-implicit
-      lc
-      mdat-first
-    reject
-      8-bit
-      alac
-      six-channels
-github.com/DEADBA5E/DEADBEA7/audio/mp3
-  TestDecode
-    timeline
-      cbr
-      xing
-  TestFrameTable
-    parse
-      cbr
-      id3
-      info
-      junk
-      mpeg2-mono
-      xing
-    reject
-      bad-bitrate
-      empty
-      layer-reserved
-      zeros
-github.com/DEADBA5E/DEADBEA7/audio/mpg123_test
-  TestDecode
-    streams
-      id3-junk
-      mpeg1-l1-joint
-      mpeg1-l1-stereo
-      mpeg1-l2-dual
-      mpeg1-l2-stereo
-      mpeg1-l3-crc
-      mpeg1-l3-joint
-      mpeg1-l3-mono
-      mpeg1-l3-stereo
-      mpeg2-l2-mono
-      mpeg2-l3-joint
-      mpeg25-l3-mono
-  TestWired [slow]
-    reader
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-github.com/DEADBA5E/DEADBEA7/audio/pcm
-  TestDecodeFile
-    errors
-      extension
-      missing-flac
-      missing-mp3
-  TestFromFloat
-    layout
-      mono
-      stereo
-  TestSample
-    recorded
-      scale
-    values
-      clip
-      half
-      half-lsb
-      inf
-      lsb
-      minus-1.5-lsb
-      minus-clip
-      minus-inf
-      minus-lsb
-      minus-one
-      nan
-      one
-      truncate
-      zero
-github.com/DEADBA5E/DEADBEA7/audio/resample
-  TestDecodeRate
-    rates
-      11025
-      22050
-      32000
-      44100
-      48000
-      8000
-      88200
-      96000
-  TestFilter
-    app [slow]
-      dumps
-    more-tables [slow]
-      176400-44100
-      192000-48000
-      24000-48000
-      32000-48000
-      44100-48000
-      48000-44100
-      64000-48000
-      88200-44100
-      96000-48000
-    tables
-      22050-44100
-      8000-16000
-  TestTrack
-    downsampling [slow]
-      192000-48000
-      64000-48000
-      96000-48000
-    upsampling
-      22050-44100
-      8000-16000
 github.com/DEADBA5E/DEADBEA7/backend/backendtest_test
   TestConformance
     go
@@ -341,7 +193,161 @@ github.com/DEADBA5E/DEADBEA7/backend_test
     stages
     unimplemented
     unwritable-cache
-github.com/DEADBA5E/DEADBEA7/beat/ba2
+github.com/DEADBA5E/DEADBEA7/cmd/deadbea7
+  TestRun
+    per-file
+    usage
+      none
+      unknown
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac
+  TestDecode
+    reject
+      not-flac
+      three-channels
+    samples
+      16-bit-mono
+      16-bit-stereo
+      24-bit-stereo
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
+  TestASC
+    core
+      he-explicit
+      he-hierarchical
+      lc
+    parse
+      he-explicit
+      he-hierarchical
+      lc
+  TestDecodeFile
+    timeline
+      he-core
+      lc
+  TestParse
+    frames
+      co64
+      he-hierarchical
+      he-implicit
+      lc
+      mdat-first
+    reject
+      8-bit
+      alac
+      six-channels
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/mp3
+  TestDecode
+    timeline
+      cbr
+      xing
+  TestFrameTable
+    parse
+      cbr
+      id3
+      info
+      junk
+      mpeg2-mono
+      xing
+    reject
+      bad-bitrate
+      empty
+      layer-reserved
+      zeros
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/mpg123_test
+  TestDecode
+    streams
+      id3-junk
+      mpeg1-l1-joint
+      mpeg1-l1-stereo
+      mpeg1-l2-dual
+      mpeg1-l2-stereo
+      mpeg1-l3-crc
+      mpeg1-l3-joint
+      mpeg1-l3-mono
+      mpeg1-l3-stereo
+      mpeg2-l2-mono
+      mpeg2-l3-joint
+      mpeg25-l3-mono
+  TestWired [slow]
+    reader
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/pcm
+  TestDecodeFile
+    errors
+      extension
+      missing-flac
+      missing-mp3
+  TestFromFloat
+    layout
+      mono
+      stereo
+  TestSample
+    recorded
+      scale
+    values
+      clip
+      half
+      half-lsb
+      inf
+      lsb
+      minus-1.5-lsb
+      minus-clip
+      minus-inf
+      minus-lsb
+      minus-one
+      nan
+      one
+      truncate
+      zero
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/resample
+  TestDecodeRate
+    rates
+      11025
+      22050
+      32000
+      44100
+      48000
+      8000
+      88200
+      96000
+  TestFilter
+    app [slow]
+      dumps
+    more-tables [slow]
+      176400-44100
+      192000-48000
+      24000-48000
+      32000-48000
+      44100-48000
+      48000-44100
+      64000-48000
+      88200-44100
+      96000-48000
+    tables
+      22050-44100
+      8000-16000
+  TestTrack
+    downsampling [slow]
+      192000-48000
+      64000-48000
+      96000-48000
+    upsampling
+      22050-44100
+      8000-16000
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/ba2
   TestAnalyzer
     click
       120bpm-44100
@@ -451,7 +457,7 @@ github.com/DEADBA5E/DEADBEA7/beat/ba2
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/beat/beatnet
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/beatnet
   TestKernels
     contract
       21x5x2048-t1
@@ -695,7 +701,7 @@ github.com/DEADBA5E/DEADBEA7/beat/beatnet
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/beat/dbn
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/dbn
   TestHelpers
     argmax
       first-maximum
@@ -736,7 +742,7 @@ github.com/DEADBA5E/DEADBEA7/beat/dbn
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/beat/focus
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/focus
   TestAnalyzeFocus
     click
       120bpm-44100
@@ -776,7 +782,7 @@ github.com/DEADBA5E/DEADBEA7/beat/focus
       focus
       offset
       tail
-github.com/DEADBA5E/DEADBEA7/beat/frontend
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/frontend
   TestAnalysisWindow
     cases
       48k
@@ -835,7 +841,7 @@ github.com/DEADBA5E/DEADBEA7/beat/frontend
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/beat/grid
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid
   TestCases
     synthetic
       beat-list
@@ -858,7 +864,7 @@ github.com/DEADBA5E/DEADBEA7/beat/grid
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/beat/uba
+github.com/DEADBA5E/DEADBEA7/engines/go/beat/uba
   TestUnitBeatAdjust
     click
       120bpm-44100
@@ -892,13 +898,7 @@ github.com/DEADBA5E/DEADBEA7/beat/uba
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/cmd/deadbea7
-  TestRun
-    per-file
-    usage
-      none
-      unknown
-github.com/DEADBA5E/DEADBEA7/cue
+github.com/DEADBA5E/DEADBEA7/engines/go/cue
   TestAnalyze
     synthetic
       44100
@@ -1024,7 +1024,7 @@ github.com/DEADBA5E/DEADBEA7/cue
       75837571
       76160460
       79570927
-github.com/DEADBA5E/DEADBEA7/cue/model
+github.com/DEADBA5E/DEADBEA7/engines/go/cue/model
   TestKernel
     asm
       long
@@ -1164,6 +1164,511 @@ github.com/DEADBA5E/DEADBEA7/cue/model
       120-partitioned
       50
       51-partitioned
+github.com/DEADBA5E/DEADBEA7/engines/go/key
+  TestAnalyze
+    errors
+      22050
+      96000
+      zero
+    tiled
+      no-grid
+    whole [slow]
+      a-minor-40s
+      a-minor-8s
+      c-major-35s-mono
+      c-major-35s-no-grid
+      tiled-grid
+  TestArith
+    random [slow]
+    sample
+  TestCollection [slow]
+    records
+      v0-collection
+  TestCutBeats
+    synthetic
+      44100
+      48000
+  TestDecision
+    wired
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestFeed
+    synthetic
+      mono-48000
+      stereo-30s
+      stereo-44100
+      stereo-96000
+  TestFma32
+    random [slow]
+      seed-1
+    sample
+      seed-2
+  TestJudge
+    recorded [slow]
+      judge
+    subset
+      judge.bin
+  TestKeyCodeScale
+    synthetic
+      long
+      short
+  TestPitchDetect
+    long [slow]
+      31s
+      31s-48000-detuned
+    short
+      3s
+  TestTables
+    decimation
+      176400
+      192000
+      200000
+      44100
+      48000
+      88200
+      96000
+    name
+      a
+      a-flat
+      a-flat-minor
+      a-minor
+      f-sharp
+      f-sharp-minor
+      negative
+      too-big
+    segment-step
+      126-long
+      145
+      92
+      fast
+      fast-short
+      house
+      house-long
+      long
+      slow-long
+      slow-short
+      trance-long
+      very-long
+  TestWired [slow]
+    dump
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+    file
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/engines/go/loudness
+  TestKWeighting
+    bits
+      44100
+      48000
+    bs1770
+      48000
+    unsupported
+github.com/DEADBA5E/DEADBEA7/engines/go/loudness_test
+  TestAnalyze
+    edge
+      empty
+      lengths
+      noise
+      rate
+      silence
+      under-400ms
+    mono
+    synthetic [slow]
+      loud-48000
+      mono-48000
+      quiet-44100
+      stereo-44100
+  TestDumpSynth
+    dump
+  TestLibrary
+    master-db [slow]
+  TestStride
+    cases
+      30s
+      48k
+      5min
+      cap
+      short
+  TestWired
+    fullh [slow]
+      Beastie_Boys_-_01_-_Now_Get_Busy.mp3
+      Chuck_D_-_11_-_No_Meaning_No_feat_Fine_Arts_Militia.mp3
+      Cornelius_-_13_-_Wataridori_2.mp3
+      DJ_Danger_Mouse_-_14_-_What_U_Sittin_On_feat_Jemini_Cee_Lo_And_Tha_Alkaholiks.mp3
+      DJ_Dolores_-_15_-_Oslodum_2004.mp3
+      Dan_the_Automator_-_07_-_Relaxation_Spa_Treatment.mp3
+      David_Byrne_-_02_-_My_Fair_Lady.mp3
+      Gilberto_Gil_-_06_-_Oslodum.mp3
+      Le_Tigre_-_09_-_Fake_French.mp3
+      Matmos_-_16_-_Action_at_a_Distance.mp3
+      My_Morning_Jacket_-_04_-_One_Big_Holiday.mp3
+      Paul_Westerberg_-_10_-_Looking_Up_in_Heaven.mp3
+      Spoon_-_05_-_Revenge.mp3
+      The_Rapture_-_12_-_Sister_Saviour_Blackstrobe_Remix.mp3
+      Thievery_Corporation_-_08_-_DC_3000.mp3
+      Zap_Mama_-_03_-_Wadidyusay.mp3
+    golden
+github.com/DEADBA5E/DEADBEA7/engines/go/phrase
+  TestAnalyze
+    errors
+      few-beats
+      sample-rate
+    synthetic
+      300bpm-7s
+      too-short
+  TestExtract
+    errors
+      empty
+      short-pcm
+    synthetic
+      48000
+  TestGridInputs
+    first-beat
+      beat-2
+      beat-3
+      beat-4
+      beyond-two-periods
+      downbeat
+      no-number
+      same-tempo
+      shift-back
+      shift-back-beat-3
+  TestJudge
+    plans
+      high
+      low
+      mid
+  TestPSSI
+    pack
+      empty
+      flags
+  TestRecorded [slow]
+    collection
+      10281363
+      138340718
+      138634884
+      142106140
+      15132585
+      154809610
+      155190920
+      163382653
+      16964473
+      178181294
+      180979083
+      191891132
+      193979223
+      194898613
+      218781421
+      220360310
+      229279666
+      234354048
+      264684843
+      265116228
+      29963559
+      32095350
+      37549757
+      55454862
+      80798235
+      8750875
+      95124193
+      97014434
+      98074698
+      99910094
+    wired
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/engines/go/phrase_test
+  TestPSSI
+    reject
+      fourcc
+      short
+      truncated
+    roundtrip
+      empty
+      two
+github.com/DEADBA5E/DEADBEA7/engines/go/pipeline
+  TestCollection [slow]
+    stages
+      43193276
+      58790853
+      70942706
+      9215957
+      92411257
+  TestDecode
+    format
+      track
+      track.wav
+  TestPCMFile
+    reject
+      magic
+      short
+      truncated
+    roundtrip
+      empty
+      mono-left
+      mono-same
+      shared
+      two-readers
+  TestStageCalls
+    bpm-range
+      above
+      default
+      negative
+    release
+      cancelled
+      kept
+      released
+    released-bound
+  TestVersion
+    module
+      absent
+      command
+      devel
+      library
+      replaced-fork
+      replaced-local
+  TestWired [slow]
+    stages
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/engines/go/waveform
+  TestColorStages
+    wch
+      110633200
+      206113548
+      76160460
+      synthetic-48000
+  TestMonoParts
+    color
+    dots
+    filters
+      hp283-44100
+      hp7900-44100
+      hp7900-48000
+    normalize
+    sum
+    tan
+    vdevide
+github.com/DEADBA5E/DEADBEA7/engines/go/waveform_test
+  TestColorLibrary [slow]
+    fullh
+      100177435
+      100383146
+      108265769
+      110633200
+      115816730
+      121689715
+      128881969
+      131314975
+      13556521
+      148849946
+      163905681
+      172479954
+      180979083
+      190272684
+      195954557
+      206113548
+      220004449
+      245087802
+      26563228
+      28723472
+      48709768
+      71471744
+      86193295
+      94653800
+  TestColorSynthetic
+    digest
+      44100
+      48000
+    fullh [slow]
+      44100
+      48000
+  TestColorWired [slow]
+    fullh
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+  TestMono
+    errors
+    silence
+    synthetic
+      44100-stereo
+      48000-mono
+  TestMonoLibrary [slow]
+    tracks
+      100383146
+      108265769
+      110014017
+      110633200
+      111553138
+      115816730
+      125251247
+      128881969
+      131314975
+      13556521
+      144020173
+      15495181
+      157459178
+      172106815
+      186081479
+      190272684
+      198235247
+      213554476
+      227413608
+      244406608
+      258689456
+      30753848
+      43193276
+      55664039
+      69186789
+  TestMonoWired [slow]
+    tracks
+      110014017
+      15495181
+      17765000
+      186220684
+      209453219
+      230060979
+      241389004
+      258455905
+      2905472
+      3151758
+      64852368
+      69443345
+      72790926
+      75837571
+      76160460
+      79570927
+github.com/DEADBA5E/DEADBEA7/engines/rekordbox
+  TestConfig
+    cache
+      in-bundle
+      plain
+    env
+      all-off
+      default
+    hash
+      stable
+  TestMachO
+    patch
+      exact-fit
+      exec
+      main-first
+    reject
+      dylib
+      garbage
+      has-id
+      no-main
+      no-room
+    slice
+      fat-amd64
+      fat-arm64
+      garbage
+      thin
+    system
+      true
+  TestOutput
+    no-phrase
+    parse
+      full
+    reject
+      bad-num
+      bad-pssi
+      bad-us
+      no-beats
+      truncated
+  TestWired [slow]
+    options
+      all
+      beats-only
+github.com/DEADBA5E/DEADBEA7/engines/rekordbox/internal/research
+  TestBuild [slow]
+    load
+      ba2h
 github.com/DEADBA5E/DEADBEA7/fp
   TestExhaustive
     float32 [slow]
@@ -1441,508 +1946,3 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
     rows
       newest-generation
       no-cues
-github.com/DEADBA5E/DEADBEA7/key
-  TestAnalyze
-    errors
-      22050
-      96000
-      zero
-    tiled
-      no-grid
-    whole [slow]
-      a-minor-40s
-      a-minor-8s
-      c-major-35s-mono
-      c-major-35s-no-grid
-      tiled-grid
-  TestArith
-    random [slow]
-    sample
-  TestCollection [slow]
-    records
-      v0-collection
-  TestCutBeats
-    synthetic
-      44100
-      48000
-  TestDecision
-    wired
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-  TestFeed
-    synthetic
-      mono-48000
-      stereo-30s
-      stereo-44100
-      stereo-96000
-  TestFma32
-    random [slow]
-      seed-1
-    sample
-      seed-2
-  TestJudge
-    recorded [slow]
-      judge
-    subset
-      judge.bin
-  TestKeyCodeScale
-    synthetic
-      long
-      short
-  TestPitchDetect
-    long [slow]
-      31s
-      31s-48000-detuned
-    short
-      3s
-  TestTables
-    decimation
-      176400
-      192000
-      200000
-      44100
-      48000
-      88200
-      96000
-    name
-      a
-      a-flat
-      a-flat-minor
-      a-minor
-      f-sharp
-      f-sharp-minor
-      negative
-      too-big
-    segment-step
-      126-long
-      145
-      92
-      fast
-      fast-short
-      house
-      house-long
-      long
-      slow-long
-      slow-short
-      trance-long
-      very-long
-  TestWired [slow]
-    dump
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-    file
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-github.com/DEADBA5E/DEADBEA7/loudness
-  TestKWeighting
-    bits
-      44100
-      48000
-    bs1770
-      48000
-    unsupported
-github.com/DEADBA5E/DEADBEA7/loudness_test
-  TestAnalyze
-    edge
-      empty
-      lengths
-      noise
-      rate
-      silence
-      under-400ms
-    mono
-    synthetic [slow]
-      loud-48000
-      mono-48000
-      quiet-44100
-      stereo-44100
-  TestDumpSynth
-    dump
-  TestLibrary
-    master-db [slow]
-  TestStride
-    cases
-      30s
-      48k
-      5min
-      cap
-      short
-  TestWired
-    fullh [slow]
-      Beastie_Boys_-_01_-_Now_Get_Busy.mp3
-      Chuck_D_-_11_-_No_Meaning_No_feat_Fine_Arts_Militia.mp3
-      Cornelius_-_13_-_Wataridori_2.mp3
-      DJ_Danger_Mouse_-_14_-_What_U_Sittin_On_feat_Jemini_Cee_Lo_And_Tha_Alkaholiks.mp3
-      DJ_Dolores_-_15_-_Oslodum_2004.mp3
-      Dan_the_Automator_-_07_-_Relaxation_Spa_Treatment.mp3
-      David_Byrne_-_02_-_My_Fair_Lady.mp3
-      Gilberto_Gil_-_06_-_Oslodum.mp3
-      Le_Tigre_-_09_-_Fake_French.mp3
-      Matmos_-_16_-_Action_at_a_Distance.mp3
-      My_Morning_Jacket_-_04_-_One_Big_Holiday.mp3
-      Paul_Westerberg_-_10_-_Looking_Up_in_Heaven.mp3
-      Spoon_-_05_-_Revenge.mp3
-      The_Rapture_-_12_-_Sister_Saviour_Blackstrobe_Remix.mp3
-      Thievery_Corporation_-_08_-_DC_3000.mp3
-      Zap_Mama_-_03_-_Wadidyusay.mp3
-    golden
-github.com/DEADBA5E/DEADBEA7/phrase
-  TestAnalyze
-    errors
-      few-beats
-      sample-rate
-    synthetic
-      300bpm-7s
-      too-short
-  TestExtract
-    errors
-      empty
-      short-pcm
-    synthetic
-      48000
-  TestGridInputs
-    first-beat
-      beat-2
-      beat-3
-      beat-4
-      beyond-two-periods
-      downbeat
-      no-number
-      same-tempo
-      shift-back
-      shift-back-beat-3
-  TestJudge
-    plans
-      high
-      low
-      mid
-  TestPSSI
-    pack
-      empty
-      flags
-  TestRecorded [slow]
-    collection
-      10281363
-      138340718
-      138634884
-      142106140
-      15132585
-      154809610
-      155190920
-      163382653
-      16964473
-      178181294
-      180979083
-      191891132
-      193979223
-      194898613
-      218781421
-      220360310
-      229279666
-      234354048
-      264684843
-      265116228
-      29963559
-      32095350
-      37549757
-      55454862
-      80798235
-      8750875
-      95124193
-      97014434
-      98074698
-      99910094
-    wired
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-github.com/DEADBA5E/DEADBEA7/phrase_test
-  TestPSSI
-    reject
-      fourcc
-      short
-      truncated
-    roundtrip
-      empty
-      two
-github.com/DEADBA5E/DEADBEA7/pipeline
-  TestCollection [slow]
-    stages
-      43193276
-      58790853
-      70942706
-      9215957
-      92411257
-  TestDecode
-    format
-      track
-      track.wav
-  TestPCMFile
-    reject
-      magic
-      short
-      truncated
-    roundtrip
-      empty
-      mono-left
-      mono-same
-      shared
-      two-readers
-  TestStageCalls
-    bpm-range
-      above
-      default
-      negative
-    release
-      cancelled
-      kept
-      released
-    released-bound
-  TestVersion
-    module
-      absent
-      command
-      devel
-      library
-      replaced-fork
-      replaced-local
-  TestWired [slow]
-    stages
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-github.com/DEADBA5E/DEADBEA7/rekordbox
-  TestConfig
-    cache
-      in-bundle
-      plain
-    env
-      all-off
-      default
-    hash
-      stable
-  TestMachO
-    patch
-      exact-fit
-      exec
-      main-first
-    reject
-      dylib
-      garbage
-      has-id
-      no-main
-      no-room
-    slice
-      fat-amd64
-      fat-arm64
-      garbage
-      thin
-    system
-      true
-  TestOutput
-    no-phrase
-    parse
-      full
-    reject
-      bad-num
-      bad-pssi
-      bad-us
-      no-beats
-      truncated
-  TestWired [slow]
-    options
-      all
-      beats-only
-github.com/DEADBA5E/DEADBEA7/rekordbox/internal/research
-  TestBuild [slow]
-    load
-      ba2h
-github.com/DEADBA5E/DEADBEA7/waveform
-  TestColorStages
-    wch
-      110633200
-      206113548
-      76160460
-      synthetic-48000
-  TestMonoParts
-    color
-    dots
-    filters
-      hp283-44100
-      hp7900-44100
-      hp7900-48000
-    normalize
-    sum
-    tan
-    vdevide
-github.com/DEADBA5E/DEADBEA7/waveform_test
-  TestColorLibrary [slow]
-    fullh
-      100177435
-      100383146
-      108265769
-      110633200
-      115816730
-      121689715
-      128881969
-      131314975
-      13556521
-      148849946
-      163905681
-      172479954
-      180979083
-      190272684
-      195954557
-      206113548
-      220004449
-      245087802
-      26563228
-      28723472
-      48709768
-      71471744
-      86193295
-      94653800
-  TestColorSynthetic
-    digest
-      44100
-      48000
-    fullh [slow]
-      44100
-      48000
-  TestColorWired [slow]
-    fullh
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927
-  TestMono
-    errors
-    silence
-    synthetic
-      44100-stereo
-      48000-mono
-  TestMonoLibrary [slow]
-    tracks
-      100383146
-      108265769
-      110014017
-      110633200
-      111553138
-      115816730
-      125251247
-      128881969
-      131314975
-      13556521
-      144020173
-      15495181
-      157459178
-      172106815
-      186081479
-      190272684
-      198235247
-      213554476
-      227413608
-      244406608
-      258689456
-      30753848
-      43193276
-      55664039
-      69186789
-  TestMonoWired [slow]
-    tracks
-      110014017
-      15495181
-      17765000
-      186220684
-      209453219
-      230060979
-      241389004
-      258455905
-      2905472
-      3151758
-      64852368
-      69443345
-      72790926
-      75837571
-      76160460
-      79570927

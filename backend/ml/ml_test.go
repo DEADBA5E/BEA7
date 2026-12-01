@@ -20,7 +20,7 @@ import (
 	"github.com/csquared/deadalyze/client"
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
-	"github.com/DEADBA5E/DEADBEA7/key"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/key"
 )
 
 func TestML(t *testing.T) {

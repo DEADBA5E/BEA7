@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
-	"github.com/DEADBA5E/DEADBEA7/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/key"
 	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
-	"github.com/DEADBA5E/DEADBEA7/key"
 )
 
 // ! Run checks that a backend implements the protocol and reproduces rekordbox's analysis of the

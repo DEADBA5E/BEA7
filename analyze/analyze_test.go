@@ -18,9 +18,9 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/backendtest"
+	"github.com/DEADBA5E/DEADBEA7/engines/rekordbox"
 	"github.com/DEADBA5E/DEADBEA7/internal/fixture"
 	"github.com/DEADBA5E/DEADBEA7/internal/golden"
-	"github.com/DEADBA5E/DEADBEA7/rekordbox"
 )
 
 func sample() *analyze.Result {

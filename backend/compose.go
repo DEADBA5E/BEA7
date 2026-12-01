@@ -15,7 +15,7 @@ import (
 
 	"github.com/cockroachdb/errors"
 
-	"github.com/DEADBA5E/DEADBEA7/loudness"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/loudness"
 )
 
 // ! Compose runs the decode and each stage on the backend chosen for it in use, and the rest on def,

@@ -9,7 +9,7 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/backend"
 	"github.com/DEADBA5E/DEADBEA7/backend/plugin/pb"
-	"github.com/DEADBA5E/DEADBEA7/loudness"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/loudness"
 )
 
 func (s *server) stager() (backend.Stager, error) {
