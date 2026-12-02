@@ -1,0 +1,10 @@
+{
+  "commits": {
+    // csquared's engine is grafted under engines/ml with its own history; subtree pulls bring their commits.
+    "skipAuthors": ["csquared", "dependabot[bot]", "renovate[bot]"]
+  },
+  "test": {
+    "budget": "100ms",
+    "packageBudget": "5s"
+  }
+}
