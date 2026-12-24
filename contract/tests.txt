@@ -1960,9 +1960,14 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
       newest-generation
       no-cues
 github.com/DEADBA5E/DEADBEA7/library
+  TestAnalyze
+    cancelled
+    failures
+    unknown-backend
   TestSave
     done
     files
+    promoted
     rows
     selected
     track

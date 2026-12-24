@@ -64,6 +64,55 @@ type Outcome struct {
 	Track Track
 }
 
+// ! Reselects a provider's newest saved analysis where another is current, so changing Options.Select
+// ! needs no new analysis.
+func Promote(ctx context.Context, db *sql.DB, provider string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	defer tx.Rollback()
+	const newest = `(SELECT a.uuid FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1)`
+	const stale = `SELECT t.uuid, ` + newest + ` AS want FROM tracks t WHERE EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1)
+		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.selected=1)`
+	rows, err := tx.QueryContext(ctx, stale, provider)
+	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	defer rows.Close()
+	type choice struct{ analysis, track string }
+	var choices []choice
+	for rows.Next() {
+		var c choice
+		if err := rows.Scan(&c.track, &c.analysis); err != nil {
+			return errors.Wrap(err, "library")
+		}
+		choices = append(choices, c)
+	}
+	if err := errors.CombineErrors(rows.Err(), rows.Close()); err != nil {
+		return errors.Wrap(err, "library")
+	}
+	for _, c := range choices {
+		if err := selectAnalysis(ctx, tx, c.track, c.analysis); err != nil {
+			return err
+		}
+	}
+	return errors.Wrap(tx.Commit(), "library")
+}
+
+func selectAnalysis(ctx context.Context, tx *sql.Tx, track, analysis string) error {
+	for _, q := range []string{
+		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND uuid<>?2`,
+		`UPDATE analyses SET selected=1 WHERE track_uuid=?1 AND uuid=?2`,
+		`UPDATE tracks SET bpm_100=coalesce(a.bpm_100, tracks.bpm_100), "key"=coalesce(a."key", tracks."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, track, analysis); err != nil {
+			return errors.Wrap(err, "library")
+		}
+	}
+	return nil
+}
+
 func Pending(ctx context.Context, db cdb.DBTX, provider string) ([]Track, error) {
 	rows, err := db.QueryContext(ctx, `SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL
 		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?) ORDER BY file_path`, provider)
@@ -87,6 +136,11 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	if err != nil {
 		return err
 	}
+	if o.Select {
+		if err := Promote(ctx, db, src.Provider); err != nil {
+			return err
+		}
+	}
 	tracks, err := Pending(ctx, db, src.Provider)
 	if err != nil {
 		return err
@@ -98,6 +152,9 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 		wg.Go(func() {
 			for t := range queue {
 				err := analyzeTrack(ctx, db, &mu, root, t, src, o)
+				if ctx.Err() != nil && err != nil {
+					continue
+				}
 				mu.Lock()
 				report(Outcome{Err: err, Track: t})
 				mu.Unlock()
@@ -139,25 +196,17 @@ func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, 
 	if err != nil {
 		return err
 	}
-	if selected {
-		lib.Analyses[0].Selected = 1
-	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrap(err, "library")
 	}
 	defer tx.Rollback()
-	if selected {
-		if _, err := tx.ExecContext(ctx, "UPDATE analyses SET selected=0 WHERE track_uuid=?", trackUUID); err != nil {
-			return errors.Wrap(err, "library")
-		}
-	}
 	if err := cdb.SaveTx(ctx, tx, lib); err != nil {
 		return err
 	}
-	if a := lib.Analyses[0]; selected {
-		if _, err := tx.ExecContext(ctx, `UPDATE tracks SET bpm_100=coalesce(?, bpm_100), "key"=coalesce(?, "key") WHERE uuid=?`, a.Bpm100, a.Key, trackUUID); err != nil {
-			return errors.Wrap(err, "library")
+	if selected {
+		if err := selectAnalysis(ctx, tx, trackUUID, lib.Analyses[0].Uuid); err != nil {
+			return err
 		}
 	}
 	return errors.Wrap(tx.Commit(), "library")

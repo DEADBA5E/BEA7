@@ -1,10 +1,12 @@
 package library
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/anlz"
@@ -106,6 +108,55 @@ func TestSave(t *testing.T) {
 		}
 		if a := lib.Analyses; len(a) != 3 || a[1].Selected != 1 || a[2].Selected != 0 || *a[2].Provider != ProviderRekordbox || *lib.Tracks[0].Bpm100 != 12600 {
 			t.Errorf("analyses %+v, track bpm %d", a, *lib.Tracks[0].Bpm100)
+		}
+	})
+	t.Run("promoted", func(t *testing.T) {
+		if err := Promote(ctx, db, ProviderRekordbox); err != nil {
+			t.Fatal(err)
+		}
+		lib, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a := lib.Analyses; a[0].Selected+a[1].Selected != 0 || a[2].Selected != 1 || *lib.Tracks[0].Bpm100 != 6300 {
+			t.Errorf("analyses %+v, track bpm %d", a, *lib.Tracks[0].Bpm100)
+		}
+	})
+}
+
+func TestAnalyze(t *testing.T) {
+	db, err := cdb.OpenMemory(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tracks := []cdb.Track{{FilePath: new("../outside.flac"), Uuid: cdb.NewUUID()}, {FilePath: new("missing.flac"), Uuid: cdb.NewUUID()}}
+	if err := cdb.Save(t.Context(), db, cdb.Library{Tracks: tracks}); err != nil {
+		t.Fatal(err)
+	}
+	run := func(ctx context.Context, o Options) (failed []string, err error) {
+		err = Analyze(ctx, db, t.TempDir(), o, func(o Outcome) {
+			if o.Err != nil {
+				failed = append(failed, o.Track.Path)
+			}
+		})
+		return failed, err
+	}
+	t.Run("failures", func(t *testing.T) {
+		if failed, err := run(t.Context(), Options{Jobs: 2}); err != nil || len(failed) != 2 {
+			t.Errorf("failed %v, %v, want both tracks reported", failed, err)
+		}
+	})
+	t.Run("cancelled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if failed, err := run(ctx, Options{}); !errors.Is(err, context.Canceled) || len(failed) != 0 {
+			t.Errorf("failed %v, %v, want only context.Canceled", failed, err)
+		}
+	})
+	t.Run("unknown-backend", func(t *testing.T) {
+		if _, err := run(t.Context(), Options{Analyze: analyze.Options{Backend: "no-such-backend"}}); err == nil {
+			t.Error("no error")
 		}
 	})
 }
