@@ -17,6 +17,7 @@ const usage = `usage:
   deadbea7 compare [-a go] [-b rekordbox] [-range N] FILE...
   deadbea7 backends
   deadbea7 corpus [-db master.db] [-share DIR] [-n N] [-seed S]
+  deadbea7 library [-backend go] [-j N] [-range N] [-select=false] LIBRARY.cdb ROOT
   deadbea7 assets [-app rekordbox.app] [-out DIR]`
 
 var errReported = errors.New("errors reported per file")
@@ -52,6 +53,8 @@ func run(ctx context.Context, args []string) error {
 		return assetsCmd(args[1:])
 	case "compare":
 		return compareCmd(ctx, args[1:])
+	case "library":
+		return libraryCmd(ctx, args[1:])
 	case "corpus":
 		return corpusCmd(ctx, args[1:])
 	}

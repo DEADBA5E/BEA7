@@ -1958,3 +1958,11 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
     rows
       newest-generation
       no-cues
+github.com/DEADBA5E/DEADBEA7/library
+  TestSave
+    done
+    files
+    rows
+    selected
+    track
+    unselected

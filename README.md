@@ -64,10 +64,13 @@ deadbea7 analyze track.mp3 other.flac track.m4a   # several files, MP3, FLAC or 
 deadbea7 compare track.mp3                        # run two backends (-a go -b rekordbox) and report each field's match
 deadbea7 backends                                 # list the backends and plugins installed
 deadbea7 corpus -n 100                            # score against your rekordbox collection
+deadbea7 library -j 2 main.cdb ~/Music            # analyze a CDB library's tracks into it
 deadbea7 assets -out assets                       # export the weights and tables from rekordbox
 ```
 
 `compare` exits non-zero when the backends disagree. `corpus` reads your rekordbox library (`~/Library/Pioneer/rekordbox/master.db`, `-db`; it decrypts the database, read-only, into a temporary copy with the key every rekordbox install shares) and scores the `go` backend against every analyzed track whose audio is on disk, as TSV: the grid and DB BPM (exact, exact under another BPM range, or different) and, where the grid is exact, the key, the PSSI phrase tag and the newest generation of auto cues.
+
+`library` analyzes every track of a [CDB](https://github.com/DEADBA5E/CDB) library that the backend hasn't analyzed yet, reading the audio from the content root, and saves each one as the track's selected analysis, with its beat grid, cues, phrases, waveforms and ANLZ files. It also sets the track's BPM and key. Stop it at any time: the next run continues where it left off. To compare backends, add a second analysis with `-backend rekordbox -select=false`: it is saved next to the selected one with the provider `rekordbox`.
 
 From Go:
 
