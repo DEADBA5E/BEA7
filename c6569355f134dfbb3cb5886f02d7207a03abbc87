@@ -1,0 +1,24 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "e8dbda9f3c60e76db803a29773205bc42bbeb25d",
+  "cost_usd": 0.9157899999999999,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 20,
+      "message": "The quick start installs only `cmd/deadbea7` and then runs `analyze -engine rekordbox`, but that engine runs only as the separate plugin `deadbea7-backend-rekordbox`. The commit removed the only `go install .../cmd/deadbea7-backend-rekordbox@latest` instruction in the repo, so following these steps fails with \"no backend \\\"rekordbox\\\"\". Restore the install line here or next to the engine description.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 29,
+      "message": "\"Turn the MP3, AAC, FLAC or other file into raw samples\" promises formats that don't work: `engines/go/pipeline/decode.go` accepts only .mp3, .flac, .m4a and .mp4 and returns ErrFormat for anything else. Users with WAV or AIFF files will expect them to be analyzed; list MP3, FLAC and M4A/MP4 (AAC) instead.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README into a shorter guide with an SVG picture of one track's analysis; no code or contract files change. It is safe to ship, but the new text drops a required install step for the rekordbox engine and overstates the supported audio formats.",
+  "tree": "c6569355f134dfbb3cb5886f02d7207a03abbc87",
+  "version": 1
+}
