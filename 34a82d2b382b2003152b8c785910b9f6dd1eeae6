@@ -1,0 +1,42 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "a8bb47c8cf66a8ede3999d3365695570016f1327",
+  "cost_usd": 1.1071593000000002,
+  "findings": [
+    {
+      "file": "internal/cli/source.go",
+      "line": 265,
+      "message": "filesIn passes src to filepath.WalkDir unresolved, and WalkDir does not follow a symlink given as its root. `deadbea7 analyze -json ~/Music`, where ~/Music is a symlink (e.g. to an external drive), fails with \"no audio files in ...\", while the same command without -json works because resolveOne calls EvalSymlinks. Resolve src before walking and add a test.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 119,
+      "message": "For a library that wasn't imported from a folder (e.g. a device import), resolveFolder falls back to dir and sets it as source, so `analyze DIR` runs folder.Sync and imports DIR's audio into that library. resolveLibrary leaves source empty for the same file, so `analyze DIR/x.cdb` doesn't. The same library is modified differently depending on how it is named; make them agree and add a test.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 208,
+      "message": "below compares the recorded music folder and the given path as text. If they differ only in letter case (the default macOS filesystem ignores case, and EvalSymlinks keeps the typed case) or the recorded root goes through a symlink, covering finds no match. `analyze ~/music/sub` then silently creates a second main.cdb, or a sidecar for a file, instead of using the existing library. Match ancestors with os.SameFile.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/use.go",
+      "line": 40,
+      "message": "When no track has an imported analysis, `deadbea7 use imported` tells the user to run `deadbea7 analyze -engine imported` first. No such engine exists, so the advice leads to another error; give `imported` its own message.",
+      "severity": "advice"
+    },
+    {
+      "file": "ab8ebc1",
+      "line": 0,
+      "message": "This message and the two other `library:` ones (e694178 and \"analyze the tracks of a CDB library into it\") announce `deadbea7 library`, `-again`, `-select=false` and `-backend`, none of which exist at the end of this change. As release notes they describe commands users can't run; squash them into the final commit or reword them.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the command line with library-based analyze, compare and use, adds a CDB library package, reads fragmented MP4, and resolves rekordbox functions by symbol. Mostly sound, but `analyze -json` fails on a symlinked music folder, and folder-to-library matching has gaps. The CDB module source was not readable, so folder.Sync and schema behaviour were not checked.",
+  "tree": "34a82d2b382b2003152b8c785910b9f6dd1eeae6",
+  "version": 1
+}
