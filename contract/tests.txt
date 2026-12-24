@@ -222,6 +222,18 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
     timeline
       he-core
       lc
+  TestFragments
+    frames
+      absolute-base
+      moof-base
+      other-track
+      sbr
+      track-defaults
+    reject
+      offset-outside
+      sample-count
+      sample-size
+    truncated
   TestParse
     frames
       co64

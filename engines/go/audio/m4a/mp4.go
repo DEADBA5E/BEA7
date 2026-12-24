@@ -181,7 +181,11 @@ func Parse(d []byte) (*Info, error) {
 	if info.Channels < 1 || info.Channels > 2 || info.Bits != 16 {
 		return nil, ErrFormat
 	}
-	if err := frameMap(r, atoms, info); err != nil {
+	read := frameMap
+	if fragmented(r, atoms) {
+		read = fragmentMap
+	}
+	if err := read(r, atoms, info); err != nil {
 		return nil, err
 	}
 	if len(info.Frames) == 0 {

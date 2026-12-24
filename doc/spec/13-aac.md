@@ -91,6 +91,10 @@ same integers (the Go port uses github.com/mewkiz/flac).
    stts (dur, `<< sbr`), stco/co64 (co64: low 32 bits), stsc, stsz (fixed or per-sample size);
    pos = Σ previous dur; **length (+0x40) = Σ dur.** No edit list, no iTunSMPB, no priming or padding
    removal of any kind. Max dur → +0xc8 (decode buffer size).
+   **Extension**: rekordbox reads only these tables. When `stsz` is empty and the file has `moof` boxes
+   (fragmented MP4, as TIDAL serves AAC), the Go port builds the same FrameInfo list from `trex`, `tfhd`
+   and `trun` (`fragment.go`). TIDAL's HE-AAC has a timescale of 22050, so §7's double speed doesn't
+   apply; remuxing with FFmpeg changes the timescale to 44100, which brings it back.
 7. `decoderOpen(true)` (vtable +0xb8; the flag +0xce is 1 from the constructor).
 
 ## 3. FileReadMp4::decoderOpen(bool) @0x102844c44 [V]
