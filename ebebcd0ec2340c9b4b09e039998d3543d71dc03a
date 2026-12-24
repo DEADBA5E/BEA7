@@ -1,0 +1,24 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "71575779422a5c5c513164899ea662dbbce0415e",
+  "cost_usd": 1.3259853000000001,
+  "findings": [
+    {
+      "file": "library/compare.go",
+      "line": 82,
+      "message": "Every analysis of a track with two or more findings is hashed in full, waveforms and ANLZ files included, and a tagged track analyzed only by go already has two (tag and go). The CLI only reports these digests for the go/rekordbox pair, so `compare` on a normal one-engine library reads every waveform and ANLZ blob for nothing, which is slow on large collections. Compute parts only when both go and rekordbox findings are present.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library.go",
+      "line": 182,
+      "message": "No test covers analyzeTrack succeeding: TestAnalyze only exercises failing files, and the other tests call Save directly with a made-up Result. The main path of `deadbea7 analyze` (store the library-relative path, stamp AnalyzedAt from before the analysis, save, then skip the track on the next run) could break unnoticed; a small fake backend plugin or an asset-gated test that skips would cover it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze/compare/use over CDB libraries, adds fragmented MP4 decoding, and resolves rekordbox functions by symbol so 7.2.19 works. I found no blocking problems in this repository's code; I could not read the CDB v0.3.0 module source, so behavior that depends on its sync, save and timestamp semantics is unchecked.",
+  "tree": "ebebcd0ec2340c9b4b09e039998d3543d71dc03a",
+  "version": 1
+}
