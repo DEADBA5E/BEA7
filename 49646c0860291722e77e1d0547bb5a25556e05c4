@@ -1,0 +1,24 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "ab8ebc11de7f18574f3a12ccb9c8fae647824196",
+  "cost_usd": 1.2747325,
+  "findings": [
+    {
+      "file": "library/library.go",
+      "line": 144,
+      "message": "With Again, Pending is called with an empty provider, so every run queues every track. An interrupted `-again` run therefore restarts from the first track, and rerunning without `-again` treats tracks with old analyses as done. This contradicts the README's \"the next run continues where it left off\"; skip tracks already redone (for example by saved version or analyzed_at), or document the exception.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library_test.go",
+      "line": 151,
+      "message": "No TestAnalyze case sets Options.Again; only Save is tested with it. The code in Analyze that skips Promote and queues already analyzed tracks again could break, making `library -again` do nothing, without any test failing. Add a case where a track with a saved analysis is attempted again.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `library` command that saves analyses into a CDB library (with `-again`), fragmented MP4 support, and symbol-based rekordbox 7.2.19 support. I found no blocking problem, but could not read the CDB module's source, so its schema and conventions (such as hot cue numbering) are unchecked.",
+  "tree": "49646c0860291722e77e1d0547bb5a25556e05c4",
+  "version": 1
+}
