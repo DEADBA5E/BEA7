@@ -1,0 +1,11 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "cf6074f11de9447f6ac851a2bd2de4953e0d7afb",
+  "cost_usd": 0.44122360000000005,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "compare now reads beat grids, cues, waveforms and analysis files only for tracks with both go and rekordbox analyses, the only pair whose full differences the CLI reports. The change is safe from reading the code and its callers (tests were not run), and it adds tests for beat differences and for interrupted, resumed and forced analysis.",
+  "tree": "efeb02f71a49750c281cb73095829c65cd009e8e",
+  "version": 1
+}
