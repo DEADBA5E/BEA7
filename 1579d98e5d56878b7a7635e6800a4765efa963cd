@@ -1,0 +1,30 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "95656f72601fd493435c8f6dc4d633a0f69cfd89",
+  "cost_usd": 1.2082397999999999,
+  "findings": [
+    {
+      "file": "library/compare.go",
+      "line": 67,
+      "message": "Queries put the preferred row first, but `!ok || !f.Current` lets later rows overwrite any non-current finding. Tag rows are never current, so for a track with several catalog files the tags of a file other than t.file_path win; likewise the oldest unselected imported analysis replaces the newest. compare then reports wrong BPM/key values and false differences. Keep the first row (`!ok`).",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 125,
+      "message": "With several folder roots the loop has no break or preference, so the last existing root wins even when an earlier one contains dir. For roots [dir, other], `analyze dir` syncs and analyzes `other`, and scopes computed from an earlier root are applied to the wrong one. resolveLibrary tells users of such libraries to \"give one of them\", which leads here when the library is in that folder. Prefer the root covering dir, and add a multi-root test.",
+      "severity": "blocking"
+    },
+    {
+      "file": "library/library.go",
+      "line": 219,
+      "message": "When a file changes, the current analysis counts as out of date, so whichever engine is saved first becomes current. After `use rekordbox`, a changed file followed by `analyze -engine go,rekordbox` (or plain `analyze`) silently switches the track to go, and the later rekordbox save does not restore it. The help says only `use` changes the current result; keep the chosen provider or document and test the switch.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze/compare/use over CDB libraries, adds fragmented MP4 decoding, and resolves rekordbox functions by symbol. The decoder and symbol work look sound, but compare can show the wrong tag values and a folder argument can resolve to another folder's root. The CDB module source was not readable, so folder.Sync's behavior is unverified.",
+  "tree": "1579d98e5d56878b7a7635e6800a4765efa963cd",
+  "version": 1
+}
