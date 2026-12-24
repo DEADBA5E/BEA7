@@ -1,0 +1,36 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "7613cc7eb05c1514364730600c135807fea9aa19",
+  "cost_usd": 1.0856729999999999,
+  "findings": [
+    {
+      "file": "engines/go/audio/m4a/fragment.go",
+      "line": 206,
+      "message": "`next+size \u003e len(r.d)` overflows int64 when a tfhd base_data_offset is near 2^63, so the bogus frame is accepted. The same overflow passes the check in backend_ffmpeg.go:230, and slicing `d.data` then panics, so one malformed file kills a whole `library` run. Compare without adding: `next \u003e int64(len(r.d))-size`, and add a reject case for the 64-bit base.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library.go",
+      "line": 95,
+      "message": "On Ctrl-C, every in-flight track is reported as a failed Outcome with a context canceled error, so the CLI prints up to -j spurious per-track failures although README says it can be stopped at any time. Skip the report when ctx.Err() is non-nil, as analyzeCmd does.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library.go",
+      "line": 66,
+      "message": "Pending skips any track that already has an analysis from the provider, regardless of its selected state. After a `-select=false` run, rerunning the same backend with the default `-select` does nothing and reports 0 tracks analyzed, so the comparison analysis can never be made the selected one with this command. Select the existing analysis in that case, or document the limit.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library_test.go",
+      "line": 25,
+      "message": "Only Save and Pending are tested. Analyze, analyzeTrack and NewSource have no test, so the per-track failure path, rejection of paths outside the content root, cancellation and resume, concurrent jobs, and the backend-to-provider mapping that decides which tracks are skipped could all regress unnoticed.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds `deadbea7 library`, which analyzes a CDB library's unanalyzed tracks and saves the results in it, and adds fragmented MP4 support to the Go AAC reader. I found no blocking problem, only an overflow on malformed files and some smaller gaps. I could not read the CDB module's source, so its field conventions and schema constraints are unchecked.",
+  "tree": "877d8cf36820f0de98d14e6d5407124084bba2cd",
+  "version": 1
+}
