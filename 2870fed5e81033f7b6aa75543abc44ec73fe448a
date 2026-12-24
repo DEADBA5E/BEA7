@@ -1,0 +1,42 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "acfefdf56184bc24fcbfdbcbbb2cf59e06628a35",
+  "cost_usd": 1.1734534,
+  "findings": [
+    {
+      "file": "internal/cli/source.go",
+      "line": 132,
+      "message": "For a library imported from folders A and B, giving A (as the severalFolders error advises) yields root=A with scope \"\", and library.Tracks/Pending never filter by catalog. B's tracks are then joined to A: they fail as missing files, or if A has the same relative path, A's audio is analyzed and saved as B's track. covering() at line 164 has the same problem, and a subfolder scope also matches B's identically named subfolder.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 53,
+      "message": "Targets are merged by library path alone, keeping only the first one's root and source. `deadbea7 analyze A B`, with both folders in one library, syncs only A, so B's new, changed and moved files are silently not picked up, and B's scopes are resolved against A's root.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 142,
+      "message": "When a folder's library has recorded roots but none exist (e.g. an unplugged drive), `here` is empty and the target keeps root and source = the library's own folder. analyze then syncs that unrelated folder into the library and looks up every existing track there, so they all fail. resolveLibrary refuses the same case with \"is not there\"; the unplugged test covers only the .cdb argument.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 160,
+      "message": "covering() discards every error from roots(), including a locked or unreadable library and a cancelled context. If the library covering a subfolder can't be opened at that moment, analyze silently creates a new main.cdb or sidecar below it and splits the results; report the error instead.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/analyze.go",
+      "line": 86,
+      "message": "No CLI test runs analyze past the engine check, so sync, per-file failure reporting, the counts, exit code 1 and the -json path in print are all untested, and the old per-file failure test was removed. An undecodable file would exercise the failure path in both modes without rekordbox assets.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze, compare and use over CDB libraries, and adds fragmented MP4 input and symbol-based rekordbox lookup. The analysis changes look sound, but libraries with several music folders, or a missing one, are resolved wrongly and should be fixed first. The CDB module's source was not readable, so its behavior is inferred from its use and tests here.",
+  "tree": "2870fed5e81033f7b6aa75543abc44ec73fe448a",
+  "version": 1
+}
