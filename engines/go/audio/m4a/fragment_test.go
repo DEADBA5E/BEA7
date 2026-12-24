@@ -103,7 +103,12 @@ func TestFragments(t *testing.T) {
 			binary.BigEndian.PutUint32(d[at:], v)
 			return d
 		}
+		farBase := fragments{perMoof: 4}.build(lc)
+		tfhd, trun := bytes.Index(farBase, []byte("tfhd")), bytes.Index(farBase, []byte("trun"))
+		binary.BigEndian.PutUint64(farBase[tfhd+12:], 1<<63-1)
+		binary.BigEndian.PutUint32(farBase[trun+12:], 0)
 		for name, d := range map[string][]byte{
+			"base-overflow":  farBase,
 			"offset-outside": edit(run+12, 0x7fffffff),
 			"sample-count":   edit(run+8, 0xffffffff),
 			"sample-size":    edit(run+20, 0xffffffff),

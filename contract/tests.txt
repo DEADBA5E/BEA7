@@ -230,6 +230,7 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
       sbr
       track-defaults
     reject
+      base-overflow
       offset-outside
       sample-count
       sample-size

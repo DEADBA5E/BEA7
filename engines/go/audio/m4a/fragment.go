@@ -203,7 +203,7 @@ func sampleRun(r *rd, run atom, base, next int64, defaults sampleDefaults, info 
 			at += 4
 		}
 		size, dur := int64(s.size), int(s.duration)
-		if size == 0 || next < 0 || next+size > int64(len(r.d)) {
+		if size == 0 || next < 0 || next > int64(len(r.d))-size {
 			return 0, errors.Wrap(errFragment, "sample outside the file")
 		}
 		if info.SBR {
