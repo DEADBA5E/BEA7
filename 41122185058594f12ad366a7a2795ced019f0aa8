@@ -1,0 +1,36 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "679b737576b10e9a65604ddad20623e07fb4e92a",
+  "cost_usd": 1.3388243000000002,
+  "findings": [
+    {
+      "file": "library/compare.go",
+      "line": 76,
+      "message": "Compare reads every saved analysis without checking analyzed_at against the file's observed_at, as Pending and save do. After a file changes and only go is run again, compare sets go's new result against rekordbox's result for the old audio and reports differences, which the CLI treats as a go engine bug. Skip or mark out-of-date analyses.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/compare.go",
+      "line": 112,
+      "message": "The compared parts leave out data that is saved: the PWVC tag, phrase_end_beat, and the PSSI fill-in and position fields, which exist only in analysis_files. Two results that differ there are still counted as \"identical in everything\", hiding the go/rekordbox mismatches this command should expose. Digesting the analysis_files rows as well would cover them.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 133,
+      "message": "covering returns the first library in a folder that covers the path, while resolveFolder refuses a folder with several libraries. With music.cdb and old.cdb both imported from ~/Music, `analyze ~/Music` errors, but `analyze ~/Music/sub` or `use rekordbox ~/Music/a.mp3` silently writes to whichever sorts first. Return the same \"several libraries\" error when more than one matches.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/cli.go",
+      "line": 99,
+      "message": "parse calls fl.Parse again after each positional argument, so a `--` terminator protects only the first one. `deadbea7 analyze -- -a.mp3 -b.mp3` fails with an unknown flag error for the second file, which plain flag.Parse accepted. Stop parsing flags once `--` has been consumed, and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Replaces the CLI with analyze, compare and use over CDB libraries, and adds fragmented MP4 decoding and symbol-based rekordbox 7.2.19 support. I found no blocking bug, but compare can mislead in two ways and two CLI edge cases misbehave. The CDB module's source was not readable here, so folder.Sync and SaveTx behaviour is unchecked.",
+  "tree": "41122185058594f12ad366a7a2795ced019f0aa8",
+  "version": 1
+}
