@@ -1,0 +1,11 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "c902921dbd05afb5648a517c442dc851406436d0",
+  "cost_usd": 0.8800597000000001,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README around a picture of one analyzed track with shorter steps, and moves the phrase kind numbers into doc/spec/10-phrase.md. It is documentation only and safe: the claims I checked match the CLI contract, the JSON schema and the specs, and most of the removed detail I looked for is still in the docs it links to.",
+  "tree": "2562ad53038a15521f89ed01c355682d9a4fd03f",
+  "version": 1
+}
