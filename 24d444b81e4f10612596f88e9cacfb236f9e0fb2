@@ -1,0 +1,24 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "aed7b54b167cbcee59cf93b7394f01837e4b5be1",
+  "cost_usd": 1.2552537,
+  "findings": [
+    {
+      "file": "library/compare.go",
+      "line": 81,
+      "message": "Compare digests every blob (waveforms, ANLZ files, beats) for any track with two findings, so a tagged track analyzed only by go qualifies. The digests are only shown for the go/rekordbox pair (`exact` in internal/cli/compare.go), so `deadbea7 compare` on a large library runs six queries and reads hundreds of KB per track for nothing. Load parts only when both go and rekordbox findings exist.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library_test.go",
+      "line": 219,
+      "message": "No test covers a successful run: TestAnalyze here uses missing or outside files, and the CLI's TestAnalyze uses MP3s truncated to 40 bytes. A regression in analyzeTrack's success path (start time as AnalyzedAt, relative Path, save under the lock), in skipping finished tracks on a second run, or in `analyze -json` output would go unnoticed. Add a test with a fake backend plugin, or a slow one on the Wired audio.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze, compare and use over CDB libraries, and adds fragmented MP4 support and symbol lookup for rekordbox 7.2.19. I found no blocking problem, but I reviewed by reading only: I ran no tests and could not read the CDB v0.2.0 module source, so its sync, source and save behaviour is unchecked.",
+  "tree": "24d444b81e4f10612596f88e9cacfb236f9e0fb2",
+  "version": 1
+}
