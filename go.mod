@@ -4,13 +4,13 @@ go 1.27.3
 
 require (
 	github.com/DEADBA5E/C0DE v0.0.0-20261201173357-b5ad1c010aa0
-	github.com/DEADBA5E/CDB v0.2.0
+	github.com/DEADBA5E/CDB v0.3.0
 	github.com/cockroachdb/errors v1.14.0
 	github.com/csquared/deadalyze v0.0.0-20261017075218-24f3132bc70b
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.8.0
 	github.com/mewkiz/flac v1.0.14
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/tools v0.53.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
@@ -46,11 +46,12 @@ require (
 	github.com/tommyo123/mtag v1.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261130183617-828f6ef09496 // indirect
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.6.2 // indirect
 	modernc.org/libc v1.75.4 // indirect
