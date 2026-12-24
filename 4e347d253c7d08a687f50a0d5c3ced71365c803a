@@ -1,0 +1,24 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "4c1f1330cb403600dc6c7ce45e24e77ef21c14c7",
+  "cost_usd": 0.8948690000000001,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 61,
+      "message": "\"This repository contains ... no audio\" is false: test audio is committed under engines/ml/engine/crates/wave/tests (for example go-goldens/audio/long.mp3 and mix.wav), and AGENTS.md names it as an exception. Limit the claim to rekordbox's and the WIRED CD's audio, as the old text did.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 38,
+      "message": "The README now sends readers to contract/analyze.schema.json for the JSON, but the removed text was the only place that said what the phrase `kind` numbers mean (for mid mood: 1 Intro, 2-7 Verse 1-6, 8 Bridge, 9 Chorus, 10 Outro, plus a link for high and low). The schema points to doc/spec/10-phrase.md, which has no such table, so users of `-json` can't decode phrases. Move the mapping and the link into that spec.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README around a picture, a motivation, the pipeline steps and a short command list, and adds an SVG of one track's results. No code or contract changes, so it is safe to merge; two documentation points are worth fixing.",
+  "tree": "4e347d253c7d08a687f50a0d5c3ced71365c803a",
+  "version": 1
+}
