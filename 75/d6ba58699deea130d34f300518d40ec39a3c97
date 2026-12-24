@@ -1,0 +1,18 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "e4e0be0e220b8d60467f1780217c361d14622b42",
+  "cost_usd": 0.9617053,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 25,
+      "message": "The install step uses `go install ...@latest`, but `go run ./cmd/assets DIR` only works inside a checkout, and the old text saying it runs from this repository was removed. A reader who only installed the binary, such as someone exporting weights for a Linux server, gets a missing-directory error. Say it needs a clone, or use `go run github.com/DEADBA5E/DEADBEA7/cmd/assets@latest DIR`.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README around a rendered analysis picture and shorter steps, and moves the phrase kind numbers into doc/spec/10-phrase.md. It changes documentation only and is safe; the claims I checked against the specs and the CLI contract hold, apart from one instruction that has lost its context.",
+  "tree": "75d6ba58699deea130d34f300518d40ec39a3c97",
+  "version": 1
+}
