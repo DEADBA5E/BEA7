@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,20 +29,27 @@ type score struct {
 	phrase string
 }
 
-func corpusCmd(ctx context.Context, args []string) error {
+func main() {
 	home, _ := os.UserHomeDir()
-	fl := flag.NewFlagSet("corpus", flag.ContinueOnError)
-	dbPath := fl.String("db", filepath.Join(home, masterdb.DefaultPath), "rekordbox's master.db")
-	n := fl.Int("n", 0, "random sample size (0 = all)")
-	seed := fl.Uint64("seed", 7, "sample seed")
-	share := fl.String("share", "", "rekordbox share directory holding the ANLZ files (default: share next to -db)")
-	if err := fl.Parse(args); err != nil {
-		return err
+	db := flag.String("db", filepath.Join(home, masterdb.DefaultPath), "rekordbox's master.db")
+	n := flag.Int("n", 0, "random sample size (0 = all)")
+	seed := flag.Uint64("seed", 7, "sample seed")
+	share := flag.String("share", "", "rekordbox share directory holding the ANLZ files (default: share next to -db)")
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx, *db, *share, *n, *seed)
+	stop()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "corpus:", err)
+		os.Exit(1)
 	}
-	if *share == "" {
-		*share = filepath.Join(filepath.Dir(*dbPath), "share")
+}
+
+func run(ctx context.Context, dbPath, share string, n int, seed uint64) error {
+	if share == "" {
+		share = filepath.Join(filepath.Dir(dbPath), "share")
 	}
-	lib, err := masterdb.Open(*dbPath)
+	lib, err := masterdb.Open(dbPath)
 	if err != nil {
 		return err
 	}
@@ -58,10 +66,10 @@ func corpusCmd(ctx context.Context, args []string) error {
 			tracks = append(tracks, t)
 		}
 	}
-	fmt.Fprintf(os.Stderr, "deadbea7: %d of %d tracks in %s have audio and an analysis\n", len(tracks), len(all), *dbPath)
-	if *n > 0 && *n < len(tracks) {
-		rand.New(rand.NewPCG(*seed, 0)).Shuffle(len(tracks), func(i, j int) { tracks[i], tracks[j] = tracks[j], tracks[i] })
-		tracks = tracks[:*n]
+	fmt.Fprintf(os.Stderr, "corpus: %d of %d tracks in %s have audio and an analysis\n", len(tracks), len(all), dbPath)
+	if n > 0 && n < len(tracks) {
+		rand.New(rand.NewPCG(seed, 0)).Shuffle(len(tracks), func(i, j int) { tracks[i], tracks[j] = tracks[j], tracks[i] })
+		tracks = tracks[:n]
 	}
 	e, err := pipeline.Default()
 	if err != nil {
@@ -71,7 +79,7 @@ func corpusCmd(ctx context.Context, args []string) error {
 	fmt.Println("id\tgrid\tkey\tphrase\tcues\tbpm\tdb_bpm\tsecs\tpath")
 	for _, t := range tracks {
 		t0 := time.Now()
-		s := scoreTrack(ctx, e, filepath.Join(*share, filepath.FromSlash(strings.TrimPrefix(t.AnalysisPath, "/"))), t)
+		s := scoreTrack(ctx, e, filepath.Join(share, filepath.FromSlash(strings.TrimPrefix(t.AnalysisPath, "/"))), t)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -81,7 +89,7 @@ func corpusCmd(ctx context.Context, args []string) error {
 		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%.2f\t%.2f\t%.1f\t%s\n", t.ID, s.grid, s.key, s.phrase, s.cues, float64(s.bpm)/100,
 			float64(t.BPM)/100, time.Since(t0).Seconds(), t.Path)
 	}
-	fmt.Fprintf(os.Stderr, "deadbea7: %d tracks: %v\n", len(tracks), counts)
+	fmt.Fprintf(os.Stderr, "corpus: %d tracks: %v\n", len(tracks), counts)
 	return nil
 }
 
@@ -103,7 +111,7 @@ func scoreTrack(ctx context.Context, e *pipeline.Engine, dat string, t masterdb.
 	r, err := e.File(ctx, t.Path, pipeline.Options{})
 	if err != nil {
 		s.grid = "ERROR"
-		fmt.Fprintf(os.Stderr, "deadbea7: %s: %v\n", t.Path, err)
+		fmt.Fprintf(os.Stderr, "corpus: %s: %v\n", t.Path, err)
 		return s
 	}
 	s.grid, s.bpm = "DIFF", r.BPM

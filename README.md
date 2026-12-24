@@ -6,10 +6,10 @@ Beat Grid, BPM, Cue, Key and Phrase detection for dance music: a headless, bit-e
 
 ```sh
 go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7@latest
-deadbea7 analyze Spoon_-_05_-_Revenge.mp3
+deadbea7 analyze -json Spoon_-_05_-_Revenge.mp3
 ```
 
-It prints one JSON object per file, on one line (formatted and shortened here; the full track has 310 beats):
+It prints one JSON object per file, on one line (formatted and shortened here; the full track has 310 beats, and the ANLZ tags with the grid, phrases and waveforms, `pqtz` to `pwvc` in base64, are left out):
 
 ```json
 {
@@ -43,31 +43,27 @@ These are the values rekordbox shows and stores for the track:
 - `cues`: the auto cues, as rekordbox's `CUE(Auto)` hot cues. `Kind` is the hot cue slot (1, 2, 3, 5 = A-D), `InMsec` its position, and `InFrame`, `InMpegFrame`, `InMpegAbs` the frame and MPEG offsets rekordbox stores with it. The fields rekordbox stores identically for every auto cue (`OutMsec` -1, `Color` 255, `ColorTableIndex` 0, `Comment` `CUE(Auto)`) are left out.
 - `loudness`: rekordbox's loudness analysis and auto gain. `lufs` is the integrated loudness (EBU R128 over rekordbox's sampling of the track: every 2 s block on tracks under 30 s, fewer on longer ones), `sample_peak` the sample peak, and `auto_gain_db` the gain rekordbox applies for its -10 LUFS target. `gain` (10^(auto_gain_db/20)) and `peak` are the float32 values rekordbox stores in master.db (`djmdMixerParam`).
 
-The JSON schema is [contract/analyze.schema.json](contract/analyze.schema.json).
-
-`analyze` flags:
-
-- `-backend NAME`: which backend runs the analysis: `go`, `rekordbox` or a plugin (see below).
-- `-j N`: how many files to analyze at the same time (default 1). Output stays in argument order.
-- `-range N`: rekordbox's BPM range setting. 1 (the default) is 70-180, up to 10 = 128-255.
-- `-tags`: add the raw ANLZ tags `pqtz`, `pqt2` and `pssi`, base64-encoded.
-- `-waveform`: also analyze the waveforms and add their ANLZ tags, base64-encoded: `pwav` (mono preview, 400 columns), `pwv2` (tiny mono preview, 100 columns), `pwv3` (mono detail, 150 columns per second), `pwv4` and `pwv5` (colour preview and detail), `pwv6` and `pwv7` (3-band preview and detail) and `pwvc` (3-band normalization). These are the tags rekordbox writes to the track's `.DAT`, `.EXT` and `.2EX` files.
-- `-no-key`, `-no-phrase`, `-no-cue`, `-no-loudness`: skip those stages.
-- `-prior-key K`: the key code a re-analyzed track already had, which rekordbox writes into `PSSI`.
-- `-stage STAGE=BACKEND`: run one stage (`decode`, `beats`, `key`, `phrase`, `cues`, `waveform`, `loudness`) on another backend, on the same decoded audio. Repeatable.
-- `-cache`: keep each stage's result in your cache directory and reuse it for the same audio, backend version and inputs.
-
-## Other commands
+## The command line
 
 ```sh
-deadbea7 analyze track.mp3 other.flac track.m4a   # several files, MP3, FLAC or M4A
-deadbea7 compare track.mp3                        # run two backends (-a go -b rekordbox) and report each field's match
-deadbea7 backends                                 # list the backends and plugins installed
-deadbea7 corpus -n 100                            # score against your rekordbox collection
-deadbea7 assets -out assets                       # export the weights and tables from rekordbox
+deadbea7 analyze ~/Music                       # analyze what is new or changed, into the folder's library
+deadbea7 analyze -engine rekordbox ~/Music     # add a second engine's results
+deadbea7 compare ~/Music                       # tagged BPM and key against every engine's results
+deadbea7 use rekordbox ~/Music/track.mp3       # make another engine's result the current one
+deadbea7 analyze -json track.mp3               # print the result above instead of saving it
 ```
 
-`compare` exits non-zero when the backends disagree. `corpus` reads your rekordbox library (`~/Library/Pioneer/rekordbox/master.db`, `-db`; it decrypts the database, read-only, into a temporary copy with the key every rekordbox install shares) and scores the `go` backend against every analyzed track whose audio is on disk, as TSV: the grid and DB BPM (exact, exact under another BPM range, or different) and, where the grid is exact, the key, the PSSI phrase tag and the newest generation of auto cues.
+Results are saved in a [CDB](https://github.com/DEADBA5E/CDB) library, a `.cdb` file, with the beat grid, key, cues, phrases, loudness, waveforms and rekordbox's ANLZ files. Give `analyze` a music folder, an audio file or a `.cdb`:
+
+- A `.cdb` is updated in place.
+- A folder uses the library in it, or one in a folder above it that covers it, and otherwise gets a new `main.cdb`.
+- An audio file outside a library gets a sidecar next to it, `track.mp3.cdb`.
+
+Each run first picks up files and playlists that were added, changed or moved, then analyzes only the tracks that need it, so it can be stopped and run again at any time. Several tracks are analyzed at once. Each engine's results are kept side by side; the first is current until `use` picks another or the file changes. Analyses imported from a rekordbox device are never replaced.
+
+Every command's help is in [contract/cli.txt](contract/cli.txt), and the JSON schema in [contract/analyze.schema.json](contract/analyze.schema.json).
+
+Two tools for working on the engines run from this repository: `go run ./cmd/corpus` scores the `go` engine against every analyzed track of your rekordbox collection as TSV (it decrypts `master.db`, read-only, into a temporary copy with the key every rekordbox install shares), and `go run ./cmd/assets DIR` exports rekordbox's weights and tables for `RB_ASSETS`.
 
 From Go:
 
@@ -85,9 +81,9 @@ The `analyze` package returns one `Result` for an audio file from a backend:
 - `rekordbox`: runs the installed app's own analysis code headlessly, without its GUI or database (macOS arm64 only). Used to compare against and to test the `go` backend. It runs as a plugin, `deadbea7-backend-rekordbox`: `go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7-backend-rekordbox@latest`.
 - Plugins: any executable `deadbea7-backend-NAME` in `$DEADBEA7_PLUGIN_PATH`, next to `deadbea7` or on `$PATH` is the backend `NAME`. Plugins speak the gRPC protocol in [contract/backend.proto](contract/backend.proto) through [hashicorp/go-plugin](https://github.com/hashicorp/go-plugin), so they can be written in any language. A Go plugin is a `main` that calls `plugin.Serve` with a `backend.Backend`, and `backendtest.Run` checks it against the goldens. See [doc/spec/18-backends.md](doc/spec/18-backends.md).
 
-rekordbox's model weights and lookup tables are read from a local install (`/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`), from a pack exported with `deadbea7 assets` (`RB_ASSETS`), or embedded with `-tags embedassets`; this repository contains no rekordbox code, binaries or weights. [doc/spec/00-overview.md](doc/spec/00-overview.md) walks through the pipeline and links the reverse-engineering notes for every stage.
+rekordbox's model weights and lookup tables are read from a local install (`/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`), from a pack exported with `go run ./cmd/assets DIR` (`RB_ASSETS`), or embedded with `-tags embedassets`; this repository contains no rekordbox code, binaries or weights. [doc/spec/00-overview.md](doc/spec/00-overview.md) walks through the pipeline and links the reverse-engineering notes for every stage.
 
-The goldens are rekordbox 7.2.14's output. The rekordbox backend verifies its addresses against 7.2.20.0354, the version installed on the reference Mac, whose analysis still matches the 7.2.14 goldens exactly.
+The goldens are rekordbox 7.2.14's output. The rekordbox backend finds the app's functions by symbol name and runs only on versions whose analysis has matched those goldens exactly: 7.2.19.0342 and 7.2.20.0354.
 
 ## Setup
 
@@ -101,7 +97,7 @@ god test -short
 
 `god test -short` needs no data and is what CI runs. `god test` adds the heavy exactness tests, which skip with a reason when their data is missing:
 
-- a rekordbox 7 install (weights and tables) for every whole-track test, and rekordbox 7.2.20.0354 on macOS arm64 for the rekordbox backend;
+- a rekordbox 7 install (weights and tables) for every whole-track test, and rekordbox 7.2.19.0342 or 7.2.20.0354 on macOS arm64 for the rekordbox backend;
 - the WIRED CD audio: `RB_WIRED`, `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`, or a download from the [Internet Archive](https://archive.org/details/The_WIRED_CD_Rip_Sample_Mash_Share-2769) into your cache directory (made only when a test needs it and rekordbox is installed, or with `RB_WIRED_DOWNLOAD=1`);
 - optionally recorded dumps of rekordbox's intermediate stages (`RB_STAGES`, or `.cache/stages`) for the deepest per-stage comparisons.
 

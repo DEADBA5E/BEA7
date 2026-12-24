@@ -193,12 +193,6 @@ github.com/DEADBA5E/DEADBEA7/backend_test
     stages
     unimplemented
     unwritable-cache
-github.com/DEADBA5E/DEADBEA7/cmd/deadbea7
-  TestRun
-    per-file
-    usage
-      none
-      unknown
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac
   TestDecode
     reject
@@ -222,6 +216,19 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
     timeline
       he-core
       lc
+  TestFragments
+    frames
+      absolute-base
+      moof-base
+      other-track
+      sbr
+      track-defaults
+    reject
+      base-overflow
+      offset-outside
+      sample-count
+      sample-size
+    truncated
   TestParse
     frames
       co64
@@ -1661,6 +1668,11 @@ github.com/DEADBA5E/DEADBEA7/engines/rekordbox
       bad-us
       no-beats
       truncated
+  TestSymbolHeader
+    reject
+      ambiguous
+      missing
+    resolved
   TestWired [slow]
     options
       all
@@ -1916,6 +1928,38 @@ github.com/DEADBA5E/DEADBEA7/internal/analyzers/fpmath_test
     fixtures [slow]
       bad
       good
+github.com/DEADBA5E/DEADBEA7/internal/cli
+  TestAnalyze
+    failed-files
+    json
+  TestCompareAndUse
+    all
+    differences
+    json
+    nothing-saved
+    use-file
+    use-imported
+    use-missing
+  TestNotes
+    differences
+      drifting
+      said-once
+      same
+  TestRun
+    help
+      command
+      long-flag
+      top
+      word
+    unknown-engine
+    usage
+      bpm-range
+      engine
+      json-engines
+      no-engine
+      none
+      unknown-command
+      unknown-flag
 github.com/DEADBA5E/DEADBEA7/internal/golden
   TestWired
     mask
@@ -1946,3 +1990,26 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
     rows
       newest-generation
       no-cues
+github.com/DEADBA5E/DEADBEA7/library
+  TestAnalyze
+    cancelled
+    failures
+    unknown-backend
+    up-to-date
+  TestCompare
+    changed-file
+    copies
+  TestPending
+    changed-file
+    missing-file
+    scopes
+  TestSave
+    alongside
+    done
+    files
+    imported
+    replaced
+    rows
+    selected
+    track
+    used

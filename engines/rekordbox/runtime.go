@@ -22,11 +22,13 @@ const (
 	EnvApp          = "RB_APP"
 	EnvCache        = "RB_RUNTIME_DIR"
 	InstallName     = "@executable_path/librb.dylib"
-	VerifiedVersion = "7.2.20.0354"
-	runtimeFormat   = "librb-1 clang -O1"
+	ResearchVersion = "7.2.20.0354"
+	runtimeFormat   = "librb-2 clang -O1"
 )
 
-//go:embed csrc/*.c
+var VerifiedVersions = []string{"7.2.19.0342", ResearchVersion}
+
+//go:embed csrc/*.c csrc/symbols.txt
 var csrc embed.FS
 
 type Config struct {

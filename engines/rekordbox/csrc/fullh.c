@@ -1,4 +1,4 @@
-// fullh: rekordbox 7.2.14's complete track analysis in-process, from an audio file path.
+// fullh: rekordbox's complete track analysis in-process, from an audio file path.
 //   fullh <audio> [out.json]            (see doc/spec/13-full-harness.md; built and run by the Go package rekordbox)
 // Everything is the app's own code: rbxfrm::PcmReaderTemplate decodes, the legacy BALibWrapper
 // (BeatAnalyzer_2_0) is fed like CBeatAnalyzeThread::analyze, then the real
@@ -22,9 +22,10 @@
 #include <math.h>
 #include <time.h>
 #include <unistd.h>
+#include "symbols.h"
 
 static uintptr_t base;
-#define F(addr) ((void*)(base + ((uintptr_t)(addr) - 0x100000000ULL)))
+#define F(name) ((void*)(base + (RB_##name - 0x100000000ULL)))   // RB_*: symbols.h, written by Setup from symbols.txt
 #define APP_DEFAULT "/Applications/rekordbox 7/rekordbox.app/Contents"
 typedef struct { void *b, *e, *c; } vec;
 typedef struct { char *p; size_t n; size_t cap; } lstr;   // libc++ long-mode std::string (arm64)
@@ -39,7 +40,7 @@ static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 static lstr mkstr(const char *s) { size_t n = strlen(s); char *p = malloc(n + 1); memcpy(p, s, n + 1);
   lstr r = { p, n, (n + 1) | (1ULL << 63) }; return r; }
 static vec mkvec(void *d, size_t bytes) { vec v = { d, (char*)d + bytes, (char*)d + bytes }; return v; }
-static void jstr(void *out, const char *s) { ((void (*)(void*, const char*))F(0x1024d75f8))(out, s); } // String(CharPointer_UTF8)
+static void jstr(void *out, const char *s) { ((void (*)(void*, const char*))F(juce_string_utf8))(out, s); } // String(CharPointer_UTF8)
 
 // ---- fake collaborators of AnalyzeJobBeatDetector
 static int64_t stub_log(void *self, int64_t status, void *fn, int line) { (void)self; (void)fn; (void)line; return status; }
@@ -50,20 +51,20 @@ static void *det_vt[16], *cb_vt[8], *ds_vt[8];
 
 static void *open_reader(void *js, int sr) {
   char *r = calloc(1, 0x2a8 + 64);
-  ((void (*)(void*, void*, int, int, int, int, void*))F(0x1028746cc))(r, js, sr, -1, 0xd55, 0, 0);
+  ((void (*)(void*, void*, int, int, int, int, void*))F(reader_new))(r, js, sr, -1, 0xd55, 0, 0);
   return r;
 }
 #define OWN(r) ((char*)(r) + 0x1d8)
 static int rd_len(void *r) { return *(int*)((char*)r + 0x1f8); }
-static int rd_ch(void *r) { return ((int (*)(void*))F(0x10287cc30))(OWN(r)); }
-static int rd_fsr(void *r) { return ((int (*)(void*))F(0x10287c75c))(OWN(r)); }
-static int rd_br(void *r) { return ((int (*)(void*))F(0x10287caf0))(OWN(r)); }
+static int rd_ch(void *r) { return ((int (*)(void*))F(reader_channels))(OWN(r)); }
+static int rd_fsr(void *r) { return ((int (*)(void*))F(reader_file_sample_rate))(OWN(r)); }
+static int rd_br(void *r) { return ((int (*)(void*))F(reader_bit_rate))(OWN(r)); }
 
 static void *mkwrapper(int sr, int total) {
   void *w = calloc(1, 256);
-  ((void (*)(void*, int))F(0x101f78d40))(w, 1);                                   // BALibWrapper(1)
-  ((int (*)(void*, int))F(0x101f78d60))(w, 2);                                    // SetVersion(2)
-  ((void (*)(void*, int, unsigned long, int, int, int, int, int))F(0x101f78d7c))(w, 0, sr, total, 0x20, 1, 1, 0);
+  ((void (*)(void*, int))F(balib_new))(w, 1);                                   // BALibWrapper(1)
+  ((int (*)(void*, int))F(balib_set_version))(w, 2);                                    // SetVersion(2)
+  ((void (*)(void*, int, unsigned long, int, int, int, int, int))F(balib_create))(w, 0, sr, total, 0x20, 1, 1, 0);
   return w;
 }
 
@@ -99,7 +100,7 @@ int main(int argc, char **argv) {
   int16_t *s16l = calloc(total + 512, 2), *s16r = calloc(total + 512, 2);
   for (unsigned pos = 0; pos < total;) {
     int k = total - pos < 512 ? (int)(total - pos) : 512;
-    int n = ((int (*)(void*, int, short*, short*, int))F(0x102877c80))(rd, (int)pos, s16l + pos, s16r + pos, k);
+    int n = ((int (*)(void*, int, short*, short*, int))F(reader_read_int16))(rd, (int)pos, s16l + pos, s16r + pos, k);
     if (n < 1) break;   // rest stays zero
     pos += n;
   }
@@ -108,7 +109,7 @@ int main(int argc, char **argv) {
   // ---- 2. main read loop: legacy SetSample, key feed (blend + Resample), cue setData, per 2*sr block
   int dokey = !getenv("FULLH_NOKEY"), dophr = !getenv("FULLH_NOPHRASE"), docue = !getenv("FULLH_NOCUE");
   void *w = mkwrapper(sr, (int)total);
-  ((void (*)(void*, int))F(0x101f790e4))(w, 0);   // SetBpmHendou(0)
+  ((void (*)(void*, int))F(balib_set_bpm_hendou))(w, 0);   // SetBpmHendou(0)
   int dec = 8;
   if (sr == 88200 || sr == 96000) dec = 16; else if (sr == 176400 || sr == 192000) dec = 32;
   unsigned nkey = total / dec; if (nkey > 10800000u) nkey = 3600000u;
@@ -121,17 +122,17 @@ int main(int argc, char **argv) {
     cp = calloc(1, 0x200);
     lstr sx = mkstr(appath("Resources/models/detect_cue_model/cue_prediction_model_no_abs_position.onnx"));
     lstr sc = mkstr(appath("Resources/models/detect_cue_model/samplecnn.onnx"));
-    ((void* (*)(void*, lstr*, lstr*, int, int))F(0x101b62a84))(cp, &sx, &sc, sr, 0);
+    ((void* (*)(void*, lstr*, lstr*, int, int))F(cue_new))(cp, &sx, &sc, sr, 0);
   }
   int dowave = !getenv("FULLH_NOWAVE");
   char *wc = NULL, *la = NULL;
   unsigned lstride = (unsigned)(total / (unsigned)sr / 30u) + 1u; if (lstride > 16) lstride = 16;
   if (dowave) {   // WaveCreator(reader, 2*sr) @0x100d62df4 and LoudnessAnalyzer::init(2, sr), as analyze @0x100151b38/0x100151eb4
     wc = calloc(1, 0x8560 + 64);
-    ((void (*)(void*, void*, unsigned long))F(0x100d62df4))(wc, rd, (unsigned long)(2 * sr));
+    ((void (*)(void*, void*, unsigned long))F(wave_new))(wc, rd, (unsigned long)(2 * sr));
     la = calloc(1, 0x28 + 64);
-    ((void (*)(void*))F(0x1013613d4))(la);
-    ((void (*)(void*, unsigned, unsigned))F(0x10136143c))(la, 2, (unsigned)sr);
+    ((void (*)(void*))F(loudness_new))(la);
+    ((void (*)(void*, unsigned, unsigned))F(loudness_init))(la, 2, (unsigned)sr);
   }
   unsigned blk = 0;
   int chunk = 2 * sr; float *fl = malloc(4 * chunk), *fr = malloc(4 * chunk), *scr = malloc(8ul * sr), *mono = malloc(4 * chunk);
@@ -140,22 +141,22 @@ int main(int argc, char **argv) {
   for (unsigned pos = 0; pos < total;) {
     int n = total - pos < (unsigned)chunk ? (int)(total - pos) : chunk;
     for (int i = 0; i < n; i++) { fl[i] = s16l[pos + i]; fr[i] = s16r[pos + i]; }
-    ((void (*)(void*, float*, float*, int))F(0x101f78edc))(w, fl, fr, n);        // BALibWrapper::SetSample
+    ((void (*)(void*, float*, float*, int))F(balib_set_sample))(w, fl, fr, n);        // BALibWrapper::SetSample
     if (wc) {
-      ((void (*)(void*, float*, float*, unsigned long))F(0x100d64a4c))(wc, fl, fr, (unsigned long)n);   // WaveCreator::readWaveData
-      if (blk % lstride == 0) ((void (*)(void*, float*, float*, unsigned, unsigned))F(0x101361498))(la, fl, fr, (unsigned)n, 0x8000);
+      ((void (*)(void*, float*, float*, unsigned long))F(wave_read))(wc, fl, fr, (unsigned long)n);   // WaveCreator::readWaveData
+      if (blk % lstride == 0) ((void (*)(void*, float*, float*, unsigned, unsigned))F(loudness_add))(la, fl, fr, (unsigned)n, 0x8000);
       blk++;
     }
     if (cp) {
       if (ch == 1) memcpy(mono, fl, 4l * n); else for (int i = 0; i < n; i++) mono[i] = (fr[i] + fl[i]) * 0.5f;
-      ((void (*)(void*, float*, int))F(0x101b65598))(cp, mono, n);               // CuePointPredictor::setData
+      ((void (*)(void*, float*, int))F(cue_set_data))(cp, mono, n);               // CuePointPredictor::setData
     }
     if (dokey) {
       if (ch != 1) for (int i = 0; i < n; i++) fl[i] = fmaf(fr[i], s9, fl[i] * s10);
       if (nkey > koff) {
         unsigned q = (unsigned)n / dec, o2 = koff + q;
         int outn = o2 < nkey ? (int)q : (int)(nkey - koff);
-        ((int (*)(void*, float*, int, float*, int, float, int, int, float*))F(0x101f78f40))(w, kp + koff, outn, fl, n, ratio, dec, sr, scr);
+        ((int (*)(void*, float*, int, float*, int, float, int, int, float*))F(balib_resample))(w, kp + koff, outn, fl, n, ratio, dec, sr, scr);
         koff = o2;
       }
     }
@@ -167,14 +168,14 @@ int main(int argc, char **argv) {
   uint8_t *wt[8] = {0}; int wl[8] = {0};
   double lufs = 0, peak = 0, agdb = 0; float gain = 0, fpeak = 0; int lok = 0;
   if (wc) {
-    void *lib = ((void* (*)(void*))F(0x10015d478))(F(0x105749698));   // SingletonHolder<CBeatAnalyzeLib>::get
+    void *lib = ((void* (*)(void*))F(beatlib_get))(F(beatlib_holder));   // SingletonHolder<CBeatAnalyzeLib>::get
     struct { float h; uint32_t c; } *wi = calloc(400, 8);
-    ((int (*)(void*, void*, int))F(0x101f7928c))(w, wi, 0);           // GetLoudWave -> notifyLoud
+    ((int (*)(void*, void*, int))F(balib_loud_wave))(w, wi, 0);           // GetLoudWave -> notifyLoud
     uint8_t *b = calloc(400, 1);
-    for (int i = 0; i < 400; i++) { int v = ((int (*)(void*, float))F(0x10015a338))(lib, wi[i].h); b[i] = (uint8_t)((uint64_t)(float)v | wi[i].c << 5); }
+    for (int i = 0; i < 400; i++) { int v = ((int (*)(void*, float))F(beatlib_v_devide))(lib, wi[i].h); b[i] = (uint8_t)((uint64_t)(float)v | wi[i].c << 5); }
     wt[0] = b; wl[0] = 400;
     memset(wi, 0, 400 * 8);
-    ((int (*)(void*, void*, int))F(0x101f792bc))(w, wi, 0);           // GetDotsWave -> notifyDots
+    ((int (*)(void*, void*, int))F(balib_dots_wave))(w, wi, 0);           // GetDotsWave -> notifyDots
     static const int dth[13] = { 0x50c2, 0x4025, 0x32f4, 0x2879, 0x2025, 0x1989, 0x1448, 0x101c, 0xccb, 0xa29, 0x812, 0x669, 0x517 };
     b = calloc(100, 1);
     for (int i = 0; i < 100; i++) {
@@ -183,14 +184,14 @@ int main(int argc, char **argv) {
       b[i] = (uint8_t)v;
     }
     wt[1] = b; wl[1] = 100;
-    int nz = ((int (*)(void*, void*))F(0x101f792ec))(w, NULL);         // GetZoomWave -> notifyZoom
+    int nz = ((int (*)(void*, void*))F(balib_zoom_wave))(w, NULL);         // GetZoomWave -> notifyZoom
     struct { float h; uint32_t c; } *zi = calloc(nz + 1, 8);
-    ((int (*)(void*, void*))F(0x101f792ec))(w, zi);
+    ((int (*)(void*, void*))F(balib_zoom_wave))(w, zi);
     b = calloc(nz + 1, 1);
     for (int i = 0; i < nz; i++) b[i] = (uint8_t)((int)zi[i].h | zi[i].c << 5);
     wt[2] = b; wl[2] = nz;
-    ((void (*)(void*, int, int, int, int))F(0x100d62efc))(wc, 1, 1, 1, 1);   // WaveCreator::createWave
-    float *wh = ((float* (*)(void*))F(0x100d65abc))(wc);              // notifyWhole(.., 0, 1200, 1200, 32768)
+    ((void (*)(void*, int, int, int, int))F(wave_create))(wc, 1, 1, 1, 1);   // WaveCreator::createWave
+    float *wh = ((float* (*)(void*))F(wave_whole))(wc);              // notifyWhole(.., 0, 1200, 1200, 32768)
     b = calloc(7200, 1); float inv = 1.0f / 32768.0f;
     for (int i = 0; i < 7200; i++) { float t = wh[i] * 128.0f; b[i] = (uint8_t)(int)(t * inv); }
     wt[3] = b; wl[3] = 7200;
@@ -206,9 +207,9 @@ int main(int argc, char **argv) {
     uint16_t *co = (uint16_t*)(wc + 0x8548); b = calloc(6, 1);
     for (int i = 0; i < 3; i++) { b[2 * i] = (uint8_t)(co[i] >> 8); b[2 * i + 1] = (uint8_t)co[i]; }
     wt[7] = b; wl[7] = 6;
-    int e1 = ((int (*)(void*, double*))F(0x101361694))(la, &lufs), e2 = ((int (*)(void*, double*))F(0x1013616ec))(la, &peak);
+    int e1 = ((int (*)(void*, double*))F(loudness_lufs))(la, &lufs), e2 = ((int (*)(void*, double*))F(loudness_peak))(la, &peak);
     if (!e1 && !e2) {   // analyze @0x100154f6c: gain = exp10(trackLoudness2AutoGaindB * 0.05), both stored as float
-      lok = 1; agdb = ((double (*)(void*, double))F(0x1013617a8))(NULL, lufs);
+      lok = 1; agdb = ((double (*)(void*, double))F(loudness_auto_gain))(NULL, lufs);
       gain = (float)__exp10(agdb * 0.05); fpeak = (float)peak;
     }
   }
@@ -224,8 +225,8 @@ int main(int argc, char **argv) {
   *(void**)det = det_vt;
   *(void**)(det + 0x10) = cb; *(void**)(det + 0x18) = par; *(void**)(det + 0x20) = jm; *(void**)(det + 0x28) = ctx;
   *(void**)(det + 0x30) = dirs; *(void**)(det + 0x98) = w;
-  int legBpm = ((int (*)(void*))F(0x101f79000))(w), legN = ((int (*)(void*))F(0x101f79030))(w);
-  int st = ((int (*)(void*))F(0x10234a064))(det);
+  int legBpm = ((int (*)(void*))F(balib_bpm))(w), legN = ((int (*)(void*))F(balib_beat_count))(w);
+  int st = ((int (*)(void*))F(beat_high_precision))(det);
   DBI *beats = *(DBI**)(det + 0x58); int nb = *(int*)(det + 0x64), bpm = *(int*)(det + 0x68);
   double t4 = now();
   fprintf(stderr, "decode sr=%d fileSR=%d len=%d ch=%d bitrate=%d | legacy bpm=%d n=%d | hp status=%d bpm=%d beats=%d\n",
@@ -239,7 +240,7 @@ int main(int argc, char **argv) {
     struct { void *w, *c; } info = { w, 0 };
     char *self = calloc(1, 0x100); *(void**)(self + 0x60) = &info;
     struct { void *p, *c; } pcm = { kp, 0 };
-    key = ((int (*)(void*, jarr*, float, void*, unsigned, int, unsigned long, unsigned long))F(0x101b22bf4))
+    key = ((int (*)(void*, jarr*, float, void*, unsigned, int, unsigned long, unsigned long))F(key_get))
         (self, &arr, (float)bpm * 0.01f, &pcm, nkey, nb > 0, (unsigned)sr, total);
   }
   double t5 = now();
@@ -253,16 +254,16 @@ int main(int argc, char **argv) {
   char *res = NULL; int pstate = -1;
   if (dophr || docue) {
     char *ss = calloc(1, 0x1d78 + 64);
-    ((void (*)(void*))F(0x100441730))(ss);
+    ((void (*)(void*))F(phrase_new))(ss);
     res = calloc(1, 0x78 + 64);
     struct { void *p, *c; } sp = { res, 0 };
-    bool ok = ((bool (*)(void*, int, int, int, int, int, int, bool, bool, bool, void*))F(0x100441dc8))
+    bool ok = ((bool (*)(void*, int, int, int, int, int, int, bool, bool, bool, void*))F(phrase_init))
         (ss, (int)total, sr, bpm, firstms, beatpos, prior < 0 ? 0 : prior, 0, 1, 1, &sp);
     if (ok) {
       int pchunk = (int)(((long)sr * 128) / 75);
       float *pl = malloc(4L * pchunk), *pr = malloc(4L * pchunk);
       for (int pass = 0; pass < 2; pass++) {
-        int (*fn)(void*, const float*, const float*, int) = F(pass ? 0x100442340 : 0x100441fe8);
+        int (*fn)(void*, const float*, const float*, int) = pass ? F(phrase_analyze_cd) : F(phrase_analyze_ab);
         if (pass && !(*(int*)(ss + 0xa0) >= 3 && ss[0xc0])) break;
         int lim = pass ? 4 : 2;
         for (unsigned pos = 0; pos < total;) {
@@ -288,7 +289,7 @@ int main(int argc, char **argv) {
       double v = fma((double)sr * 0.001, (double)beats[i].ms, 6755399441055744.0);
       bs[i] = (int32_t)(uint32_t)*(uint64_t*)&v; bms[i] = beats[i].ms; }
     vec bv = mkvec(bs, 8L * nb);
-    vec (*gs)(void*, int, vec*, void*) = F(0x101b63c2c);
+    vec (*gs)(void*, int, vec*, void*) = F(cue_scores);
     vec sc = gs(cp, sr, &bv, res);
     long ns = ((char*)sc.e - (char*)sc.b) / 4;
     if (ns == nphr && ns > 0) {
@@ -296,7 +297,7 @@ int main(int argc, char **argv) {
       // analyze()::$_3 (score desc; the empty comparator is elided: (first, last, depth = 2*floor(log2 n)))
       struct pr { int32_t k; float s; } *pp = malloc(8 * ns);
       for (long i = 0; i < ns; i++) { pp[i].k = pb[ns - 1 - i] - 1; pp[i].s = ((float*)sc.b)[ns - 1 - i]; }
-      ((void (*)(struct pr*, struct pr*, long))F(0x10015dc5c))(pp, pp + ns, 126 - 2 * __builtin_clzll((unsigned long long)ns));
+      ((void (*)(struct pr*, struct pr*, long))F(cue_sort))(pp, pp + ns, 126 - 2 * __builtin_clzll((unsigned long long)ns));
       vec pairs = mkvec(pp, 8 * ns);
       vec m1[3];
       for (int a = 0; a < 3; a++) { vec *rows = calloc(36, sizeof(vec));
@@ -305,7 +306,7 @@ int main(int argc, char **argv) {
       vec trend = mkvec(m1, sizeof m1), posd = mkvec(calloc(3, 4), 12), ms = mkvec(bms, 4L * nb);
       char *calc = calloc(1, 16);
       int len_s = (int)((long)len / sr);
-      vec (*gt)(void*, vec*, vec*, vec*, int, void*, vec*) = F(0x10192a0a0);
+      vec (*gt)(void*, vec*, vec*, vec*, int, void*, vec*) = F(cue_total_scores);
       vec tot = gt(calc, &trend, &posd, &ms, len_s, res, &pairs);
       struct pr *tp = tot.b; long nt = ((char*)tot.e - (char*)tot.b) / 8;
       // CueManager::IntelligentCueCreation (defaults): A = first beat with num 1; drop the first candidate at
@@ -352,10 +353,10 @@ int main(int argc, char **argv) {
   const char *ext = strrchr(path, '.');
   int mpeg = ext && !strcasecmp(ext, ".mp3") && br == 0 && ncue;
   uint32_t *vbr = calloc(4096, 4), vtotal = 0;
-  if (mpeg) ((int (*)(void*, uint32_t*, uint32_t*))F(0x10180becc))(&g_path, vbr, &vtotal);
+  if (mpeg) ((int (*)(void*, uint32_t*, uint32_t*))F(mpeg_scan))(&g_path, vbr, &vtotal);
   for (int i = 0; i < ncue; i++) {
     unsigned inf = (unsigned)(cues[i].ms * 0.15), mf = 0, abs_ = 0;
-    if (mpeg) { mf = inf >> 1; abs_ = ((unsigned (*)(unsigned, void*, uint32_t*, uint32_t))F(0x10180bf38))((unsigned)cues[i].ms, &g_path, vbr, vtotal); }
+    if (mpeg) { mf = inf >> 1; abs_ = ((unsigned (*)(unsigned, void*, uint32_t*, uint32_t))F(mpeg_offset))((unsigned)cues[i].ms, &g_path, vbr, vtotal); }
     fprintf(out, "%s{\"Kind\": %d, \"InMsec\": %d, \"InFrame\": %u, \"InMpegFrame\": %u, \"InMpegAbs\": %u}",
             i ? ", " : "", cues[i].kind, cues[i].ms, inf, mf, abs_);
   }

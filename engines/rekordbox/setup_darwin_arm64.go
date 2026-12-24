@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/cockroachdb/errors"
@@ -33,8 +34,8 @@ func Setup(ctx context.Context, c Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	if version != VerifiedVersion {
-		return nil, errors.Mark(errors.Newf("rekordbox: %s is version %s; the driver's addresses are verified for %s only", c.App, version, VerifiedVersion), ErrVersion)
+	if !slices.Contains(VerifiedVersions, version) {
+		return nil, errors.Mark(errors.Newf("rekordbox: %s is version %s; the driver is verified for %s only", c.App, version, strings.Join(VerifiedVersions, " and ")), ErrVersion)
 	}
 	hash := sourceHash()
 	want := stamp{Binary: bin, Hash: hash, ModTime: fi.ModTime().UnixNano(), Size: fi.Size(), Version: version}
@@ -103,6 +104,9 @@ func build(ctx context.Context, rt *Runtime, bin string, st stamp) error {
 	if err := run(ctx, "codesign", "-f", "-s", "-", filepath.Join(macos, "librb.dylib")); err != nil {
 		return err
 	}
+	if err := writeSymbols(rt, filepath.Join(macos, "librb.dylib")); err != nil {
+		return err
+	}
 	if err := rt.Compile(ctx, Driver, csrc, "csrc/"+Driver+".c"); err != nil {
 		return err
 	}
@@ -135,4 +139,24 @@ func writeDylib(bin, out string) error {
 		return err
 	}
 	return errors.Wrap(os.WriteFile(out, lib, 0o755), "rekordbox: write librb.dylib")
+}
+
+func writeSymbols(rt *Runtime, lib string) error {
+	b, err := os.ReadFile(lib)
+	if err != nil {
+		return errors.Wrap(err, "rekordbox: symbols")
+	}
+	names, err := csrc.ReadFile("csrc/symbols.txt")
+	if err != nil {
+		return errors.Wrap(err, "rekordbox: symbols")
+	}
+	header, err := symbolHeader(b, names)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(rt.Dir, "src", Driver)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return errors.Wrap(err, "rekordbox: symbols")
+	}
+	return errors.Wrap(os.WriteFile(filepath.Join(dir, "symbols.h"), header, 0o644), "rekordbox: symbols")
 }

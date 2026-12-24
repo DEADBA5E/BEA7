@@ -12,11 +12,16 @@ Go: `rekordbox` (runtime setup, the `fullh` driver, result parsing),
 
 Markers: [V] verified bit-exact against the app's own output (golden ANLZ + DB rows).
 
-Version: the addresses below are those of the installed app, `CFBundleShortVersionString`
-**7.2.20.0354**, on which the v0 spike and this backend were run (the rest of doc/spec names 7.2.14,
-the version the stages were reverse-engineered on; the analysis output matches the same goldens).
-`Setup` refuses any other version (`rekordbox.VerifiedVersion`), since a different build can move
-every address.
+Version: the addresses below are those of `CFBundleShortVersionString` **7.2.20.0354**, on which the v0
+spike and this backend were first run (the rest of doc/spec names 7.2.14, the version the stages were
+reverse-engineered on; the analysis output matches the same goldens). `fullh` does not use them: `Setup`
+looks up every function by its symbol in the app's own symbol table (`csrc/symbols.txt`), so a build that
+only moves code needs no change. Names say nothing about struct sizes and offsets, which `fullh.c` still
+assumes, so `Setup` refuses versions that are not in `rekordbox.VerifiedVersions`.
+
+To add a version: put it in `VerifiedVersions`, run `go test ./analyze ./engines/rekordbox` with the
+Wired audio, and keep it only if every track passes. `Setup` names any symbol the new build lacks.
+**7.2.19.0342** was added this way. The research drivers (§8) still use fixed 7.2.20.0354 addresses.
 
 ## 0. The runtime harness
 
@@ -51,6 +56,7 @@ memoizes it per process with the defaults (`$RB_APP` or `/Applications/rekordbox
      file offset, which is checked; no section data moves. On the rekordbox binary the edit is size
      neutral (LC_MAIN 24 + LC_LOAD_DYLINKER 32 bytes out, LC_ID_DYLIB 56 bytes in);
    * `codesign -f -s - librb.dylib` (ad-hoc; replaces the app's signature);
+   * `symbols.h`: the address of every symbol in `csrc/symbols.txt`;
    * `clang -O1 -o MacOS/fullh fullh.c`.
 
 `(*Runtime).Analyze(ctx, path, Options)` (and the package-level `rekordbox.Analyze`) runs

@@ -1,0 +1,416 @@
+package library
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/binary"
+	"encoding/hex"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/folder"
+	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/DEADBA5E/DEADBEA7/anlz"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/phrase"
+)
+
+const (
+	Provider          = "deadbea7"
+	ProviderRekordbox = "rekordbox"
+)
+
+type Options struct {
+	Analyze analyze.Options
+	Force   bool
+	Jobs    int
+	Scopes  []string
+}
+
+type Source struct {
+	Provider string
+	Version  string
+}
+
+func ProviderOf(engine analyze.Backend) string {
+	switch engine {
+	case "", analyze.Go:
+		return Provider
+	case analyze.Rekordbox:
+		return ProviderRekordbox
+	}
+	return Provider + "-" + string(engine)
+}
+
+func NewSource(ctx context.Context, engine analyze.Backend) (Source, error) {
+	b, err := analyze.Open(engine)
+	if err != nil {
+		return Source{}, err
+	}
+	info, err := b.Info(ctx)
+	if err != nil {
+		return Source{}, errors.Wrap(err, "library")
+	}
+	return Source{Provider: ProviderOf(engine), Version: info.Version}, nil
+}
+
+type Track struct {
+	Path string
+	UUID string
+}
+
+type Outcome struct {
+	Err   error
+	Of    int
+	Track Track
+}
+
+// ! gone and observed read the rows folder.Sync keeps for a track's files. fresh leaves out an analysis of
+// ! what a file was before it changed, but no device import, which may hold the user's own cues.
+const (
+	fresh = `(a.version IS NULL OR a.analyzed_at>=coalesce(` + observed + `, ''))`
+	gone  = `(EXISTS (SELECT 1 FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `')
+		AND NOT EXISTS (SELECT 1 FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `' AND c.file_uri IS NOT NULL))`
+	observed = `(SELECT max(c.observed_at) FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `' AND c.file_path=t.file_path)`
+)
+
+// ! Tracks lists the tracks with a file at or below one of the paths, relative to the content root; no
+// ! paths, or an empty one, means all.
+func Tracks(ctx context.Context, db cdb.DBTX, scopes []string) ([]Track, error) {
+	return list(ctx, db, scopes, "")
+}
+
+// ! Pending lists the tracks a provider hasn't analyzed since their file last changed.
+func Pending(ctx context.Context, db cdb.DBTX, provider string, scopes []string) ([]Track, error) {
+	return list(ctx, db, scopes, ` AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL AND a.analyzed_at>=coalesce(`+observed+`, ''))`, provider)
+}
+
+func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args ...any) ([]Track, error) {
+	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	defer rows.Close()
+	var out []Track
+	for rows.Next() {
+		var t Track
+		if err := rows.Scan(&t.UUID, &t.Path); err != nil {
+			return nil, errors.Wrap(err, "library")
+		}
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	in, err := within(ctx, db, scopes)
+	if err != nil || in == nil {
+		return out, err
+	}
+	return slices.DeleteFunc(out, func(t Track) bool { return !in[t.UUID] }), nil
+}
+
+func within(ctx context.Context, db cdb.DBTX, scopes []string) (map[string]bool, error) {
+	if len(scopes) == 0 || slices.Contains(scopes, "") {
+		return nil, nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT uuid, file_path FROM tracks WHERE file_path IS NOT NULL
+		UNION SELECT track_uuid, file_path FROM catalog_tracks WHERE provider=? AND file_uri IS NOT NULL`, folder.Provider)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	defer rows.Close()
+	in := map[string]bool{}
+	for rows.Next() {
+		var uuid, path string
+		if err := rows.Scan(&uuid, &path); err != nil {
+			return nil, errors.Wrap(err, "library")
+		}
+		if slices.ContainsFunc(scopes, func(s string) bool { return path == s || strings.HasPrefix(path, s+"/") }) {
+			in[uuid] = true
+		}
+	}
+	return in, errors.Wrap(rows.Err(), "library")
+}
+
+func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report func(Outcome)) error {
+	src, err := NewSource(ctx, o.Analyze.Backend)
+	if err != nil {
+		return err
+	}
+	tracks, err := Pending(ctx, db, src.Provider, o.Scopes)
+	if o.Force {
+		tracks, err = Tracks(ctx, db, o.Scopes)
+	}
+	if err != nil {
+		return err
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	queue := make(chan Track)
+	for range max(o.Jobs, 1) {
+		wg.Go(func() {
+			for t := range queue {
+				err := analyzeTrack(ctx, db, &mu, root, t, src, o)
+				if ctx.Err() != nil && err != nil {
+					continue
+				}
+				mu.Lock()
+				report(Outcome{Err: err, Of: len(tracks), Track: t})
+				mu.Unlock()
+			}
+		})
+	}
+feed:
+	for _, t := range tracks {
+		select {
+		case queue <- t:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(queue)
+	wg.Wait()
+	return ctx.Err()
+}
+
+func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) error {
+	rel := filepath.FromSlash(t.Path)
+	if !filepath.IsLocal(rel) {
+		return errors.Newf("library: path %q leaves the content root", t.Path)
+	}
+	started := cdb.Now()
+	r, err := analyze.File(ctx, filepath.Join(root, rel), o.Analyze)
+	if err != nil {
+		return err
+	}
+	r.Path = t.Path
+	lib, err := ToCDB(t.UUID, r, src)
+	if err != nil {
+		return err
+	}
+	lib.Analyses[0].AnalyzedAt = &started
+	mu.Lock()
+	defer mu.Unlock()
+	return save(ctx, db, lib, src)
+}
+
+// ! Save replaces the provider's earlier analysis of the track. The new one becomes the track's current
+// ! analysis when there is none, when it replaces the current one, or when the current one is out of date.
+func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, src Source) error {
+	lib, err := ToCDB(trackUUID, r, src)
+	if err != nil {
+		return err
+	}
+	return save(ctx, db, lib, src)
+}
+
+func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	defer tx.Rollback()
+	a := lib.Analyses[0]
+	if err := remove(ctx, tx, a.TrackUuid, src.Provider); err != nil {
+		return err
+	}
+	if err := cdb.SaveTx(ctx, tx, lib); err != nil {
+		return err
+	}
+	var current bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=? AND a.selected=1 AND `+fresh+`)`, a.TrackUuid).Scan(&current); err != nil {
+		return errors.Wrap(err, "library")
+	}
+	if !current {
+		if err := use(ctx, tx, a.TrackUuid, a.Uuid); err != nil {
+			return err
+		}
+	}
+	return errors.Wrap(tx.Commit(), "library")
+}
+
+// ! Use makes a provider's analysis of the file as it is now the current one, which gives the track its tempo and key and is
+// ! what players and device exports read. An imported analysis is one a device import saved, not Analyze.
+func Use(ctx context.Context, db *sql.DB, provider string, imported bool, scopes []string) (used, without int, err error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, errors.Wrap(err, "library")
+	}
+	defer tx.Rollback()
+	tracks, err := Tracks(ctx, tx, scopes)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, t := range tracks {
+		var uuid string
+		err := tx.QueryRowContext(ctx, `SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=? AND (? OR a.provider=?) AND (a.version IS NULL)=? AND `+fresh+`
+			ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1`,
+			t.UUID, imported, provider, imported).Scan(&uuid)
+		if errors.Is(err, sql.ErrNoRows) {
+			without++
+			continue
+		}
+		if err != nil {
+			return 0, 0, errors.Wrap(err, "library")
+		}
+		if err := use(ctx, tx, t.UUID, uuid); err != nil {
+			return 0, 0, err
+		}
+		used++
+	}
+	return used, without, errors.Wrap(tx.Commit(), "library")
+}
+
+func use(ctx context.Context, tx *sql.Tx, track, analysis string) error {
+	for _, q := range []string{
+		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND uuid<>?2`,
+		`UPDATE analyses SET selected=1 WHERE track_uuid=?1 AND uuid=?2`,
+		`UPDATE tracks SET bpm_100=coalesce(a.bpm_100, tracks.bpm_100), "key"=coalesce(a."key", tracks."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, track, analysis); err != nil {
+			return errors.Wrap(err, "library")
+		}
+	}
+	return nil
+}
+
+// ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
+func remove(ctx context.Context, tx *sql.Tx, track, provider string) error {
+	const where = " WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
+	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN (SELECT uuid FROM analyses"+where+")", track, provider); err != nil {
+			return errors.Wrap(err, "library")
+		}
+	}
+	_, err := tx.ExecContext(ctx, "DELETE FROM analyses"+where, track, provider)
+	return errors.Wrap(err, "library")
+}
+
+func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error) {
+	a := cdb.Analysis{
+		AnalyzedAt: new(cdb.Now()), AudioPath: &r.Path, Provider: &src.Provider, TrackUuid: trackUUID, Uuid: cdb.NewUUID(), Version: &src.Version,
+	}
+	if r.BPM > 0 {
+		a.Bpm100 = new(int64(r.BPM))
+	}
+	if r.Key != nil {
+		k, ok := cdb.KeyFromRekordboxCode(r.Key.Code)
+		if !ok {
+			return cdb.Library{}, errors.Newf("library: key code %d", r.Key.Code)
+		}
+		a.Key = &k
+	}
+	if l := r.Loudness; l != nil {
+		a.Gain, a.Lufs, a.Peak = new(float64(l.Gain)), &l.LUFS, &l.SamplePeak
+	}
+	var lib cdb.Library
+	beats := make([]cdb.Beat, len(r.Beats))
+	for i, b := range r.Beats {
+		beats[i] = cdb.Beat{int64(b.Num), int64(b.BPM), int64(b.Ms), b.Us}
+	}
+	grid, err := cdb.EncodeBeats(beats)
+	if err != nil {
+		return cdb.Library{}, errors.Wrap(err, "library")
+	}
+	lib.BeatGrids = []cdb.BeatGrid{{AnalysisUuid: a.Uuid, BeatsJson: grid}}
+	for i, c := range r.Cues {
+		lib.Cues = append(lib.Cues, cdb.Cue{AnalysisUuid: a.Uuid, CueIndex: int64(i), HotCue: new(int64(c.Kind)), Kind: new("hot_cue"), Source: &src.Provider, TimeMs: new(int64(c.InMsec))})
+	}
+	tags := tagMap(r.Tags)
+	if pssi := tags["PSSI"]; len(pssi) > 0 {
+		p, err := phrase.ParsePSSI(pssi)
+		if err != nil {
+			return cdb.Library{}, errors.Wrap(err, "library")
+		}
+		a.PhraseEndBeat = new(int64(p.EndBeat))
+		lib.Phrases = phrases(a.Uuid, p)
+	}
+	if lib.Waveforms, err = waveforms(a.Uuid, src.Provider, tags); err != nil {
+		return cdb.Library{}, err
+	}
+	files := anlz.Files(tags)
+	for _, ext := range slices.Sorted(maps.Keys(files)) {
+		sum := sha256.Sum256(files[ext])
+		lib.AnalysisFiles = append(lib.AnalysisFiles, cdb.AnalysisFile{
+			AnalysisUuid: a.Uuid, Data: files[ext], Kind: ext, Path: new(anlz.DevicePath(trackUUID, ext)), Sha256: new(hex.EncodeToString(sum[:])),
+		})
+	}
+	lib.Analyses = []cdb.Analysis{a}
+	return lib, nil
+}
+
+func phrases(analysis string, r *phrase.Result) []cdb.Phrase {
+	moods := map[int]string{1: "high", 2: "mid", 3: "low"}
+	out := make([]cdb.Phrase, len(r.Phrases))
+	for i, p := range r.Phrases {
+		out[i] = cdb.Phrase{
+			AnalysisUuid: analysis, BeatGrid: new(int64(p.Beat)), Index: new(int64(i + 1)), KindCode: new(int64(p.Kind)), MoodCode: new(int64(r.Mood)),
+			PhraseIndex: int64(i), Variant1: new(int64(p.Beat4)), Variant2: new(int64(p.Moriage)), Variant3: new(int64(p.Aori)),
+		}
+		if m, ok := moods[r.Mood]; ok {
+			out[i].Mood = &m
+		}
+		if k := kindName(r.Mood, p.Kind); k != "" {
+			out[i].Kind = &k
+		}
+	}
+	return out
+}
+
+func kindName(mood, kind int) string {
+	names := map[int][]string{
+		1: {"intro", "up", "down", "", "chorus", "outro"},
+		2: {"intro", "verse 1", "verse 2", "verse 3", "verse 4", "verse 5", "verse 6", "bridge", "chorus", "outro"},
+		3: {"intro", "verse 1", "verse 1", "verse 1", "verse 2", "verse 2", "verse 2", "bridge", "chorus", "outro"},
+	}[mood]
+	if kind < 1 || kind > len(names) {
+		return ""
+	}
+	return names[kind-1]
+}
+
+func waveforms(analysis, provider string, tags map[string][]byte) ([]cdb.Waveform, error) {
+	var out []cdb.Waveform
+	for _, w := range []struct {
+		entry int
+		name  string
+		rate  int64
+	}{
+		{entry: 1, name: "PWAV"}, {entry: 1, name: "PWV2"}, {entry: 1, name: "PWV3", rate: 150}, {entry: 6, name: "PWV4"},
+		{entry: 2, name: "PWV5", rate: 150}, {entry: 3, name: "PWV6"}, {entry: 3, name: "PWV7", rate: 150},
+	} {
+		t := tags[w.name]
+		if len(t) == 0 {
+			continue
+		}
+		if len(t) < 12 {
+			return nil, errors.Newf("library: %s tag of %d bytes", w.name, len(t))
+		}
+		header := int(binary.BigEndian.Uint32(t[4:]))
+		if header < 12 || header > len(t) || (len(t)-header)%w.entry != 0 {
+			return nil, errors.Newf("library: %s header of %d in %d bytes", w.name, header, len(t))
+		}
+		data := t[header:]
+		row := cdb.Waveform{
+			AnalysisUuid: analysis, Data: data, EntryBytes: new(int64(w.entry)), EntryCount: new(int64(len(data) / w.entry)), Kind: new(w.name), Source: &provider, WaveformID: int64(len(out)),
+		}
+		if w.rate > 0 {
+			row.Rate = &w.rate
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func tagMap(t analyze.Tags) map[string][]byte {
+	return map[string][]byte{
+		"PQT2": t.PQT2, "PQTZ": t.PQTZ, "PSSI": t.PSSI, "PWAV": t.PWAV, "PWV2": t.PWV2, "PWV3": t.PWV3,
+		"PWV4": t.PWV4, "PWV5": t.PWV5, "PWV6": t.PWV6, "PWV7": t.PWV7, "PWVC": t.PWVC,
+	}
+}

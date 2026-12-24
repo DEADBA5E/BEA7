@@ -23,6 +23,9 @@ var Tools = map[string][]string{
 }
 
 func Build(ctx context.Context, rt *rekordbox.Runtime) ([]string, error) {
+	if rt.Version != rekordbox.ResearchVersion {
+		return nil, errors.Mark(errors.Newf("research: the stage drivers call fixed addresses of rekordbox %s, not %s", rekordbox.ResearchVersion, rt.Version), rekordbox.ErrVersion)
+	}
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(Tools)) {
 		if err := rt.Compile(ctx, name, csrc, Tools[name]...); err != nil {

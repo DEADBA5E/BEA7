@@ -12,7 +12,7 @@ interface is tested by the backends we rely on before anyone else writes one:
 | `ml`        | the plugin `deadbea7-backend-ml` only                      | `ml.New()`, below |
 
 Any other name is looked up as a plugin, so a third-party backend is an executable named
-`deadbea7-backend-<name>`: `deadbea7 analyze -backend <name>`, `deadbea7 compare -a go -b <name>`.
+`deadbea7-backend-<name>`: `deadbea7 analyze -engine <name>`, which `deadbea7 compare` then includes.
 
 ## Go interface (`backend`)
 
@@ -48,13 +48,13 @@ calls below. go-plugin and gRPC are linked only by
 
 **Discovery** (`plugin.Find`, `plugin.List`): the first executable `deadbea7-backend-<name>` (or
 `.exe`) in, in order, the directories of `$DEADBEA7_PLUGIN_PATH`, the directory of the running
-program, then `$PATH`. Names containing a path separator are rejected. `deadbea7 backends` lists
-`go` and every plugin found, with each one's `Info` or the error starting it.
+program, then `$PATH`. Names containing a path separator are rejected. Asking the CLI for an
+engine that isn't found lists the ones that are.
 
 **Process model**:
 
 - The host starts a plugin on first use and keeps it for the life of the host process. Calls are
-  concurrent: gRPC multiplexes them over one connection, and `deadbea7 analyze -j N` sends N at once.
+  concurrent: gRPC multiplexes them over one connection, and `deadbea7 analyze` sends several tracks at once.
   A plugin that can't analyze concurrently must serialize internally.
 - The plugin exits when the host kills it (`Close`). On Unix it also exits on its own within a
   second of its parent process dying (`plugin.Serve` polls the parent pid, which changes when the
@@ -127,7 +127,7 @@ the transport tests in `backend/plugin`:
 - Request fields, errors, deadlines, cancellation while other calls continue, eight concurrent
   calls, an 8 MiB response, and discovery.
 
-A third-party plugin is checked with `deadbea7 compare -a go -b <name> FILE...`, or with a Go test
+A third-party plugin is checked with `deadbea7 analyze -engine go,<name> SRC` and `deadbea7 compare SRC`, or with a Go test
 that calls `backendtest.Run` on `plugin.Open(path)`.
 
 ## Per-stage calls
@@ -218,15 +218,11 @@ program's build info, so a program that uses `analyze` as a library also misses 
 upgrades DEADBEA7. A `replace` by a local path counts as a development build.
 
 The cache works through per-stage calls, so it needs a backend that has them. With `rekordbox`,
-`-cache` fails before decoding with "rekordbox has no per-stage call for decode".
+it fails before decoding with "rekordbox has no per-stage call for decode".
 
-**Use**:
-
-- `deadbea7 analyze -stage key=NAME` runs one stage on another backend; it's repeatable, and
-  `-stage decode=NAME` picks the decoder.
-- `-cache` turns on the stage cache.
-- Either flag makes the analysis run stage by stage.
-- From Go: `analyze.Options.Stages` and `analyze.Options.Cache`.
+**Use**: from Go only. `analyze.Options.Stages` runs stages on other backends, and
+`analyze.Options.Cache` turns on the stage cache. Either makes the analysis run stage by stage. The
+CLI has neither: it skips tracks whose saved analysis is up to date.
 
 ## Next
 
@@ -241,9 +237,9 @@ The cache works through per-stage calls, so it needs a backend that has them. Wi
 `ml` runs csquared's ML engine (`engines/ml`, grafted from
 [csquared/DEADBEA7](https://github.com/csquared/DEADBEA7) with its history): BeatNet and Beat This
 arbitrated into a grid, and a madmom CNN key. It answers `Beats` and `Key`, whole-track and as
-per-stage calls, so `-stage beats=ml` runs every other stage on `go` against the ML grid. It is a
+per-stage calls, so `analyze.Options.Stages` with beats on `ml` runs every other stage on `go` against the ML grid. It is a
 different analyzer, so it does not match the goldens and is not in `TestConformance`; compare it
-with `deadbea7 compare -a go -b ml`.
+with `deadbea7 analyze -engine go,ml` and `deadbea7 compare`.
 
 - **Runtime**: the engine's GitHub release, never rebuilt here. On first use the plugin fetches the
   release's `manifest.json`, downloads its platform's archive (`darwin/arm64`, `linux/amd64`, about
