@@ -1,0 +1,36 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "ae5443681e49b8296bb6721f88692e646b8a91d2",
+  "cost_usd": 1.1599816,
+  "findings": [
+    {
+      "file": "library/library.go",
+      "line": 251,
+      "message": "Use picks a provider's newest analysis without checking it against `observed`, though Pending, save and Compare all treat one older than the file's last change as out of date. After a file changes and only go re-analyzes it, `deadbea7 use rekordbox` makes the old file's beat grid, BPM and cues current and counts it as a success; compare then hides that result, and a later go run finds nothing pending, so it stays. Apply the same freshness condition to versioned analyses and count stale ones as without a result.",
+      "severity": "blocking"
+    },
+    {
+      "file": "library/library.go",
+      "line": 226,
+      "message": "An imported analysis (version IS NULL) always counts as current, even when the file changed after the import. This contradicts the analyze help and README, which say the next analysis becomes current when a file changes, so players keep the old file's grid until the user runs `use`. Apply the freshness check to selection too (the imported rows can still be kept), or document the exception.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/compare.go",
+      "line": 137,
+      "message": "`repeats` drops a difference when any column between the two agrees with the second one, without checking that this column also differs from the first. With tag 128, go 129 and ml 130, tag and ml differ by 2 but no note is made and the track isn't listed, contrary to the help's \"Tracks whose BPMs differ by more than 1 are listed\". Also require the intermediate column to differ from x, and add a test.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/source.go",
+      "line": 52,
+      "message": "`analyze -json LIBRARY.cdb` joins each stored track path to the root without the filepath.IsLocal check that analyzeTrack makes. A library holding a path such as ../../x makes this mode open files outside the content root, which the saving mode refuses.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Replaces the CLI with analyze, compare and use over CDB libraries, and adds fragmented MP4 support and symbol-based rekordbox lookup. It is mostly sound, but `use` can make an analysis of an old version of a file current. I could not read the CDB module's source, so its behavior is inferred from how this code uses it.",
+  "tree": "a5fb56b8a23d674f50e9952a21e1c87d13edeb14",
+  "version": 1
+}
