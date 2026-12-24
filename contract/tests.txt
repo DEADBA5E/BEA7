@@ -1996,9 +1996,15 @@ github.com/DEADBA5E/DEADBEA7/library
     failures
     unknown-backend
     up-to-date
+  TestAnalyzeAndSave
+    continued
+    forced
+    interrupted
+    up-to-date
   TestCompare
     changed-file
     copies
+    same-tempo-other-beats
   TestPending
     changed-file
     missing-file

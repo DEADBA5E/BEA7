@@ -12,6 +12,8 @@ import (
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/analyze"
 )
 
 const (
@@ -20,10 +22,11 @@ const (
 )
 
 type Finding struct {
-	BPM     float64 `json:"bpm,omitempty"`
-	Current bool    `json:"current,omitempty"`
-	Key     string  `json:"key,omitempty"`
-	parts   map[string]string
+	BPM      float64 `json:"bpm,omitempty"`
+	Current  bool    `json:"current,omitempty"`
+	Key      string  `json:"key,omitempty"`
+	analysis string
+	parts    map[string]string
 }
 
 type Comparison struct {
@@ -65,7 +68,7 @@ func Compare(ctx context.Context, db cdb.DBTX, scopes []string) ([]Comparison, e
 			c.Title = cmp.Or(title, c.Title)
 			name := engineOf(provider, imported)
 			if _, ok := c.Findings[name]; !ok && name != "" && (bpm > 0 || key != "") {
-				c.Findings[name] = Finding{BPM: float64(bpm) / 100, Current: current, Key: key, parts: map[string]string{"": analysis}}
+				c.Findings[name] = Finding{BPM: float64(bpm) / 100, Current: current, Key: key, analysis: analysis}
 			}
 		}
 		return errors.Wrap(rows.Err(), "library: compare")
@@ -79,19 +82,31 @@ func Compare(ctx context.Context, db cdb.DBTX, scopes []string) ([]Comparison, e
 		return nil, err
 	}
 	for i := range out {
-		if len(out[i].Findings) < 2 {
-			continue
-		}
-		for name, f := range out[i].Findings {
-			if uuid := f.parts[""]; uuid != "" {
-				if f.parts, err = parts(ctx, db, uuid); err != nil {
-					return nil, err
-				}
-				out[i].Findings[name] = f
-			}
+		if err := out[i].loadParts(ctx, db); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// ! loadParts reads the rest of the go and rekordbox analyses of a track that has both, the only ones expected
+// ! to be identical.
+func (c *Comparison) loadParts(ctx context.Context, db cdb.DBTX) error {
+	engines := []string{string(analyze.Go), string(analyze.Rekordbox)}
+	for _, name := range engines {
+		if c.Findings[name].analysis == "" {
+			return nil
+		}
+	}
+	for _, name := range engines {
+		f := c.Findings[name]
+		var err error
+		if f.parts, err = parts(ctx, db, f.analysis); err != nil {
+			return err
+		}
+		c.Findings[name] = f
+	}
+	return nil
 }
 
 func engineOf(provider string, imported bool) string {
@@ -160,7 +175,8 @@ func (f Finding) SameBPM(g Finding) bool { return abs(f.BPM-g.BPM) <= 1 }
 
 func abs(v float64) float64 { return max(v, -v) }
 
-// ! Differences names the parts of two analyses that aren't exactly the same.
+// ! Differences names the parts of two analyses that aren't exactly the same: tempo and key, and the rest for the
+// ! go and rekordbox engines.
 func (f Finding) Differences(g Finding) []string {
 	var out []string
 	if f.BPM != g.BPM {

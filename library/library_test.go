@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,9 +14,38 @@ import (
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/anlz"
+	"github.com/DEADBA5E/DEADBEA7/backend"
+	"github.com/DEADBA5E/DEADBEA7/backend/plugin"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/phrase"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/waveform"
 )
+
+const (
+	engine   = analyze.Backend("fake")
+	envServe = "DEADBEA7_TEST_SERVE_LIBRARY_FAKE"
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(envServe) == "1" {
+		plugin.Serve(fake{})
+		return
+	}
+	os.Exit(m.Run())
+}
+
+type fake struct{ backend.Backend }
+
+func (fake) Info(context.Context) (*backend.Info, error) {
+	return &backend.Info{Name: string(engine), Stages: backend.AllStages, Version: "1.2.3"}, nil
+}
+
+func (fake) Analyze(_ context.Context, r *backend.Request) (*backend.Result, error) {
+	b, err := os.ReadFile(r.Path)
+	if err != nil {
+		return nil, err
+	}
+	return &backend.Result{BPM: int32(len(b)) * 100}, nil
+}
 
 func result() *analyze.Result {
 	pssi := (&phrase.Result{EndBeat: 32, Mood: 1, Phrases: []phrase.Phrase{{Beat: 1, Kind: 1}, {Aori: 1, Beat: 17, Kind: 5}}}).PSSI()
@@ -266,6 +296,92 @@ func TestAnalyze(t *testing.T) {
 	})
 }
 
+func TestAnalyzeAndSave(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plugins := t.TempDir()
+	if err := os.Symlink(exe, filepath.Join(plugins, plugin.Prefix+string(engine))); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(plugin.EnvPath, plugins)
+	t.Setenv(envServe, "1")
+	t.Cleanup(func() { _ = analyze.Close() })
+	root := t.TempDir()
+	db, err := cdb.OpenMemory(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var lib cdb.Library
+	for path, bpm := range map[string]int{"a.flac": 120, "sub/b.flac": 130} {
+		file := filepath.Join(root, filepath.FromSlash(path))
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o755), os.WriteFile(file, make([]byte, bpm), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+		lib.Tracks = append(lib.Tracks, cdb.Track{FilePath: &path, Uuid: cdb.NewUUID()})
+	}
+	if err := cdb.Save(t.Context(), db, lib); err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, ctx context.Context, force bool, done func()) int {
+		t.Helper()
+		var n int
+		err := Analyze(ctx, db, root, Options{Analyze: analyze.Options{Backend: engine}, Force: force}, func(o Outcome) {
+			if o.Err != nil {
+				t.Errorf("%s: %v", o.Track.Path, o.Err)
+			}
+			n++
+			done()
+		})
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		return n
+	}
+	t.Run("interrupted", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		if n := run(t, ctx, false, cancel); n != 1 {
+			t.Errorf("%d analyzed before the interruption, want 1", n)
+		}
+	})
+	t.Run("continued", func(t *testing.T) {
+		before := cdb.Now()
+		if n := run(t, t.Context(), false, func() {}); n != 1 {
+			t.Errorf("%d analyzed, want the one that was left", n)
+		}
+		got, err := cdb.Load(t.Context(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bpm := map[string]int64{}
+		var last cdb.Time
+		for _, a := range got.Analyses {
+			bpm[*a.AudioPath] = *a.Bpm100
+			if a.Selected != 1 || *a.Provider != "deadbea7-fake" || *a.Version != "1.2.3" {
+				t.Errorf("analysis %+v", a)
+			}
+			if a.AnalyzedAt.After(last.Time) {
+				last = *a.AnalyzedAt
+			}
+		}
+		if len(bpm) != 2 || bpm["a.flac"] != 12000 || bpm["sub/b.flac"] != 13000 || last.Before(before.Time) {
+			t.Errorf("saved %v, last at %v", bpm, last)
+		}
+	})
+	t.Run("up-to-date", func(t *testing.T) {
+		if n := run(t, t.Context(), false, func() {}); n != 0 {
+			t.Errorf("%d analyzed again", n)
+		}
+	})
+	t.Run("forced", func(t *testing.T) {
+		if n := run(t, t.Context(), true, func() {}); n != 2 {
+			t.Errorf("%d analyzed, want both", n)
+		}
+	})
+}
+
 func TestCompare(t *testing.T) {
 	ctx := t.Context()
 	db, err := cdb.OpenMemory(ctx)
@@ -294,6 +410,22 @@ func TestCompare(t *testing.T) {
 		}
 		if f := got[0].Findings; f[Tag].BPM != 130 || f[Imported].BPM != 110 {
 			t.Errorf("findings %+v, want the track's own file and the newest import", f)
+		}
+	})
+	t.Run("same-tempo-other-beats", func(t *testing.T) {
+		ours, theirs := result(), result()
+		theirs.Beats[0].Num++
+		for provider, r := range map[string]*analyze.Result{Provider: ours, ProviderRekordbox: theirs} {
+			if err := Save(ctx, db, track.Uuid, r, Source{Provider: provider, Version: "1"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := Compare(ctx, db, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := got[0].Findings["go"].Differences(got[0].Findings["rekordbox"]); len(d) != 1 || d[0] != "beats" {
+			t.Errorf("differences %v, want beats", d)
 		}
 	})
 	t.Run("changed-file", func(t *testing.T) {
