@@ -1,0 +1,53 @@
+$ deadbea7 -h
+deadbea7 analyzes DJ tracks: beat grid, BPM, key, phrases, cues, loudness and waveforms.
+
+Usage: deadbea7 COMMAND [flags] [SRC...]
+
+  analyze  Analyze what is new or changed
+  compare  Compare tagged BPM and key with each engine's saved results
+  use      Choose which engine's results are current
+
+SRC is a music folder, an audio file or a .cdb library or sidecar (default: the current
+folder). Results are saved in the .cdb.
+
+Run "deadbea7 COMMAND -h" for a command's flags.
+Exit codes: 0 success, 1 failed, 2 wrong usage.
+
+$ deadbea7 analyze -h
+Usage: deadbea7 analyze [flags] [SRC...]
+
+Analyze the tracks that are new or changed since the last run and save the results.
+Stop at any time; the next run continues.
+
+A .cdb is updated in place. A folder uses the library in it or in a folder above it that
+covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
+next to it, such as track.flac.cdb. Files and playlists that were added, changed or moved
+are picked up first; tracks whose file is gone are kept.
+
+A track's first analysis is its current one, which players use; "deadbea7 use" changes
+it. When its file changes, the next analysis becomes current, unless a device import is.
+A new -bpm-range applies to tracks as they are analyzed; use -force for the others.
+
+  -bpm-range MIN-MAX  tempo range, one of rekordbox's:
+                      70-180, 48-95, 58-115, 68-135, 78-155,
+                      88-175, 98-195, 108-215, 118-235, 128-255 (default 70-180)
+  -engine NAMES       go, rekordbox or ml, or several separated by commas (default go)
+  -force              analyze again, even if nothing changed
+  -json               analyze and print each result as JSON instead of saving it
+
+$ deadbea7 compare -h
+Usage: deadbea7 compare [flags] [SRC...]
+
+Compare each track's BPM and key from its tags with the results saved for each engine.
+Nothing is analyzed. Tracks whose BPMs differ by more than 1 are listed, and those where
+go and rekordbox aren't identical; * marks the current result.
+
+  -all   list every track, not only those that differ
+  -json  print one JSON object per listed track
+
+$ deadbea7 use -h
+Usage: deadbea7 use ENGINE [SRC...]
+
+Make an engine's saved results the current ones, which players use, for every track in
+SRC. A track inside a library can be given by its audio file. ENGINE is go, rekordbox or
+ml, or imported for the analysis that came with a device import. Nothing is analyzed.

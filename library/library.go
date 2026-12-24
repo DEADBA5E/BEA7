@@ -9,9 +9,11 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/folder"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
@@ -25,10 +27,10 @@ const (
 )
 
 type Options struct {
-	Again   bool
 	Analyze analyze.Options
+	Force   bool
 	Jobs    int
-	Select  bool
+	Scopes  []string
 }
 
 type Source struct {
@@ -36,8 +38,18 @@ type Source struct {
 	Version  string
 }
 
-func NewSource(ctx context.Context, name analyze.Backend) (Source, error) {
-	b, err := analyze.Open(name)
+func ProviderOf(engine analyze.Backend) string {
+	switch engine {
+	case "", analyze.Go:
+		return Provider
+	case analyze.Rekordbox:
+		return ProviderRekordbox
+	}
+	return Provider + "-" + string(engine)
+}
+
+func NewSource(ctx context.Context, engine analyze.Backend) (Source, error) {
+	b, err := analyze.Open(engine)
 	if err != nil {
 		return Source{}, err
 	}
@@ -45,14 +57,7 @@ func NewSource(ctx context.Context, name analyze.Backend) (Source, error) {
 	if err != nil {
 		return Source{}, errors.Wrap(err, "library")
 	}
-	s := Source{Provider: Provider + "-" + info.Name, Version: info.Version}
-	switch name {
-	case "", analyze.Go:
-		s.Provider = Provider
-	case analyze.Rekordbox:
-		s.Provider = ProviderRekordbox
-	}
-	return s, nil
+	return Source{Provider: ProviderOf(engine), Version: info.Version}, nil
 }
 
 type Track struct {
@@ -62,61 +67,32 @@ type Track struct {
 
 type Outcome struct {
 	Err   error
+	Of    int
 	Track Track
 }
 
-// ! Reselects a provider's newest saved analysis where another is current, so changing Options.Select
-// ! needs no new analysis.
-func Promote(ctx context.Context, db *sql.DB, provider string) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return errors.Wrap(err, "library")
-	}
-	defer tx.Rollback()
-	const newest = `(SELECT a.uuid FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1)`
-	const stale = `SELECT t.uuid, ` + newest + ` AS want FROM tracks t WHERE EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL)
-		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL AND a.selected=1)`
-	rows, err := tx.QueryContext(ctx, stale, provider)
-	if err != nil {
-		return errors.Wrap(err, "library")
-	}
-	defer rows.Close()
-	type choice struct{ analysis, track string }
-	var choices []choice
-	for rows.Next() {
-		var c choice
-		if err := rows.Scan(&c.track, &c.analysis); err != nil {
-			return errors.Wrap(err, "library")
-		}
-		choices = append(choices, c)
-	}
-	if err := errors.CombineErrors(rows.Err(), rows.Close()); err != nil {
-		return errors.Wrap(err, "library")
-	}
-	for _, c := range choices {
-		if err := selectAnalysis(ctx, tx, c.track, c.analysis); err != nil {
-			return err
-		}
-	}
-	return errors.Wrap(tx.Commit(), "library")
+// ! gone and observed read the rows folder.Sync keeps for a track's files. fresh leaves out an analysis of
+// ! what a file was before it changed, but no device import, which may hold the user's own cues.
+const (
+	fresh = `(a.version IS NULL OR a.analyzed_at>=coalesce(` + observed + `, ''))`
+	gone  = `(EXISTS (SELECT 1 FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `')
+		AND NOT EXISTS (SELECT 1 FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `' AND c.file_uri IS NOT NULL))`
+	observed = `(SELECT max(c.observed_at) FROM catalog_tracks c WHERE c.track_uuid=t.uuid AND c.provider='` + folder.Provider + `' AND c.file_path=t.file_path)`
+)
+
+// ! Tracks lists the tracks with a file at or below one of the paths, relative to the content root; no
+// ! paths, or an empty one, means all.
+func Tracks(ctx context.Context, db cdb.DBTX, scopes []string) ([]Track, error) {
+	return list(ctx, db, scopes, "")
 }
 
-func selectAnalysis(ctx context.Context, tx *sql.Tx, track, analysis string) error {
-	for _, q := range []string{
-		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND uuid<>?2`,
-		`UPDATE analyses SET selected=1 WHERE track_uuid=?1 AND uuid=?2`,
-		`UPDATE tracks SET bpm_100=coalesce(a.bpm_100, tracks.bpm_100), "key"=coalesce(a."key", tracks."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2`,
-	} {
-		if _, err := tx.ExecContext(ctx, q, track, analysis); err != nil {
-			return errors.Wrap(err, "library")
-		}
-	}
-	return nil
+// ! Pending lists the tracks a provider hasn't analyzed since their file last changed.
+func Pending(ctx context.Context, db cdb.DBTX, provider string, scopes []string) ([]Track, error) {
+	return list(ctx, db, scopes, ` AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL AND a.analyzed_at>=coalesce(`+observed+`, ''))`, provider)
 }
 
-func Pending(ctx context.Context, db cdb.DBTX, provider string) ([]Track, error) {
-	rows, err := db.QueryContext(ctx, `SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL
-		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL) ORDER BY file_path`, provider)
+func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args ...any) ([]Track, error) {
+	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
 	if err != nil {
 		return nil, errors.Wrap(err, "library")
 	}
@@ -129,7 +105,37 @@ func Pending(ctx context.Context, db cdb.DBTX, provider string) ([]Track, error)
 		}
 		out = append(out, t)
 	}
-	return out, errors.Wrap(rows.Err(), "library")
+	if err := rows.Err(); err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	in, err := within(ctx, db, scopes)
+	if err != nil || in == nil {
+		return out, err
+	}
+	return slices.DeleteFunc(out, func(t Track) bool { return !in[t.UUID] }), nil
+}
+
+func within(ctx context.Context, db cdb.DBTX, scopes []string) (map[string]bool, error) {
+	if len(scopes) == 0 || slices.Contains(scopes, "") {
+		return nil, nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT uuid, file_path FROM tracks WHERE file_path IS NOT NULL
+		UNION SELECT track_uuid, file_path FROM catalog_tracks WHERE provider=? AND file_uri IS NOT NULL`, folder.Provider)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	defer rows.Close()
+	in := map[string]bool{}
+	for rows.Next() {
+		var uuid, path string
+		if err := rows.Scan(&uuid, &path); err != nil {
+			return nil, errors.Wrap(err, "library")
+		}
+		if slices.ContainsFunc(scopes, func(s string) bool { return path == s || strings.HasPrefix(path, s+"/") }) {
+			in[uuid] = true
+		}
+	}
+	return in, errors.Wrap(rows.Err(), "library")
 }
 
 func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report func(Outcome)) error {
@@ -137,16 +143,10 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	if err != nil {
 		return err
 	}
-	if o.Select && !o.Again {
-		if err := Promote(ctx, db, src.Provider); err != nil {
-			return err
-		}
+	tracks, err := Pending(ctx, db, src.Provider, o.Scopes)
+	if o.Force {
+		tracks, err = Tracks(ctx, db, o.Scopes)
 	}
-	done := src.Provider
-	if o.Again {
-		done = ""
-	}
-	tracks, err := Pending(ctx, db, done)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 					continue
 				}
 				mu.Lock()
-				report(Outcome{Err: err, Track: t})
+				report(Outcome{Err: err, Of: len(tracks), Track: t})
 				mu.Unlock()
 			}
 		})
@@ -184,61 +184,112 @@ func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, 
 	if !filepath.IsLocal(rel) {
 		return errors.Newf("library: path %q leaves the content root", t.Path)
 	}
+	started := cdb.Now()
 	r, err := analyze.File(ctx, filepath.Join(root, rel), o.Analyze)
 	if err != nil {
 		return err
 	}
 	r.Path = t.Path
+	lib, err := ToCDB(t.UUID, r, src)
+	if err != nil {
+		return err
+	}
+	lib.Analyses[0].AnalyzedAt = &started
 	mu.Lock()
 	defer mu.Unlock()
-	return Save(ctx, db, t.UUID, r, src, o)
+	return save(ctx, db, lib, src)
 }
 
-// ! A selected analysis becomes the track's current one and gives it its tempo and key, which device
-// ! exports read; otherwise it is kept alongside for comparison. Options.Again replaces the provider's
-// ! earlier analyses of the track, and the new one is selected if one of those was.
-func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, src Source, o Options) error {
+// ! Save replaces the provider's earlier analysis of the track. The new one becomes the track's current
+// ! analysis when there is none, when it replaces the current one, or when the current one is out of date.
+func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, src Source) error {
 	lib, err := ToCDB(trackUUID, r, src)
 	if err != nil {
 		return err
 	}
+	return save(ctx, db, lib, src)
+}
+
+func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrap(err, "library")
 	}
 	defer tx.Rollback()
-	selected := o.Select
-	if o.Again {
-		replaced, err := remove(ctx, tx, trackUUID, src.Provider)
-		if err != nil {
-			return err
-		}
-		selected = selected || replaced
+	a := lib.Analyses[0]
+	if err := remove(ctx, tx, a.TrackUuid, src.Provider); err != nil {
+		return err
 	}
 	if err := cdb.SaveTx(ctx, tx, lib); err != nil {
 		return err
 	}
-	if selected {
-		if err := selectAnalysis(ctx, tx, trackUUID, lib.Analyses[0].Uuid); err != nil {
+	var current bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=? AND a.selected=1 AND `+fresh+`)`, a.TrackUuid).Scan(&current); err != nil {
+		return errors.Wrap(err, "library")
+	}
+	if !current {
+		if err := use(ctx, tx, a.TrackUuid, a.Uuid); err != nil {
 			return err
 		}
 	}
 	return errors.Wrap(tx.Commit(), "library")
 }
 
-// ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
-func remove(ctx context.Context, tx *sql.Tx, track, provider string) (selected bool, err error) {
-	const analyses = "SELECT uuid FROM analyses WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS ("+analyses+" AND selected=1)", track, provider).Scan(&selected); err != nil {
-		return false, errors.Wrap(err, "library")
+// ! Use makes a provider's analysis of the file as it is now the current one, which gives the track its tempo and key and is
+// ! what players and device exports read. An imported analysis is one a device import saved, not Analyze.
+func Use(ctx context.Context, db *sql.DB, provider string, imported bool, scopes []string) (used, without int, err error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, errors.Wrap(err, "library")
 	}
-	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN ("+analyses+")", track, provider); err != nil {
-			return false, errors.Wrap(err, "library")
+	defer tx.Rollback()
+	tracks, err := Tracks(ctx, tx, scopes)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, t := range tracks {
+		var uuid string
+		err := tx.QueryRowContext(ctx, `SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=? AND (? OR a.provider=?) AND (a.version IS NULL)=? AND `+fresh+`
+			ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1`,
+			t.UUID, imported, provider, imported).Scan(&uuid)
+		if errors.Is(err, sql.ErrNoRows) {
+			without++
+			continue
+		}
+		if err != nil {
+			return 0, 0, errors.Wrap(err, "library")
+		}
+		if err := use(ctx, tx, t.UUID, uuid); err != nil {
+			return 0, 0, err
+		}
+		used++
+	}
+	return used, without, errors.Wrap(tx.Commit(), "library")
+}
+
+func use(ctx context.Context, tx *sql.Tx, track, analysis string) error {
+	for _, q := range []string{
+		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND uuid<>?2`,
+		`UPDATE analyses SET selected=1 WHERE track_uuid=?1 AND uuid=?2`,
+		`UPDATE tracks SET bpm_100=coalesce(a.bpm_100, tracks.bpm_100), "key"=coalesce(a."key", tracks."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, track, analysis); err != nil {
+			return errors.Wrap(err, "library")
 		}
 	}
-	_, err = tx.ExecContext(ctx, "DELETE FROM analyses WHERE track_uuid=? AND provider=? AND version IS NOT NULL", track, provider)
-	return selected, errors.Wrap(err, "library")
+	return nil
+}
+
+// ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
+func remove(ctx context.Context, tx *sql.Tx, track, provider string) error {
+	const where = " WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
+	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN (SELECT uuid FROM analyses"+where+")", track, provider); err != nil {
+			return errors.Wrap(err, "library")
+		}
+	}
+	_, err := tx.ExecContext(ctx, "DELETE FROM analyses"+where, track, provider)
+	return errors.Wrap(err, "library")
 }
 
 func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error) {

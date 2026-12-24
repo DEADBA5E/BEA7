@@ -193,12 +193,6 @@ github.com/DEADBA5E/DEADBEA7/backend_test
     stages
     unimplemented
     unwritable-cache
-github.com/DEADBA5E/DEADBEA7/cmd/deadbea7
-  TestRun
-    per-file
-    usage
-      none
-      unknown
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac
   TestDecode
     reject
@@ -1934,6 +1928,38 @@ github.com/DEADBA5E/DEADBEA7/internal/analyzers/fpmath_test
     fixtures [slow]
       bad
       good
+github.com/DEADBA5E/DEADBEA7/internal/cli
+  TestAnalyze
+    failed-files
+    json
+  TestCompareAndUse
+    all
+    differences
+    json
+    nothing-saved
+    use-file
+    use-imported
+    use-missing
+  TestNotes
+    differences
+      drifting
+      said-once
+      same
+  TestRun
+    help
+      command
+      long-flag
+      top
+      word
+    unknown-engine
+    usage
+      bpm-range
+      engine
+      json-engines
+      no-engine
+      none
+      unknown-command
+      unknown-flag
 github.com/DEADBA5E/DEADBEA7/internal/golden
   TestWired
     mask
@@ -1969,12 +1995,21 @@ github.com/DEADBA5E/DEADBEA7/library
     cancelled
     failures
     unknown-backend
+    up-to-date
+  TestCompare
+    changed-file
+    copies
+  TestPending
+    changed-file
+    missing-file
+    scopes
   TestSave
-    again
+    alongside
     done
     files
-    promoted
+    imported
+    replaced
     rows
     selected
     track
-    unselected
+    used

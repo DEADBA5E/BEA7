@@ -187,9 +187,9 @@ hendou=0 (offset 0 assumed): 2 646 000 samples → (6001, 2) — model8.
 The beat models, the tracker's transition tables (02-dbn.md §3) and the auto-cue models are
 AlphaTheta's and are never committed. `assets.Open` finds them, first match wins:
 
-1. embedded: a binary built with `-tags embedassets` after `deadbea7 assets` filled
+1. embedded: a binary built with `-tags embedassets` after `go run ./cmd/assets assets/files` filled
    `assets/files/` (git-ignored);
-2. `$RB_ASSETS`: a directory with the pack layout (also written by `deadbea7 assets -out DIR`),
+2. `$RB_ASSETS`: a directory with the pack layout (also written by `go run ./cmd/assets DIR`),
    for Linux and other machines without the app;
 3. the installed app: `$RB_APP`, default `/Applications/rekordbox 7/rekordbox.app`.
 
@@ -197,7 +197,7 @@ Pack layout: `model8/`, `model7/` (SavedModels from `Contents/Resources/models/d
 `detect_cue_model/*.onnx` (`Contents/Resources/models/detect_cue_model`), `dbn_tables.bin` (the
 three madmom tables read from the arm64 slice of `Contents/MacOS/rekordbox` by symbol, in a small
 `RBDBNTB1` container), and `MANIFEST` (`sha256  path` per file, checked by `Pack.Verify`).
-`deadbea7 assets` checks every file against the digests of rekordbox 7.2.14 (`assets.Pinned`,
+`go run ./cmd/assets` checks every file against the digests of rekordbox 7.2.14 (`assets.Pinned`,
 identical in 7.2.20) and fails on a mismatch; the tables are additionally pinned by
 `assets.TablesDigest`, since the tracker's log of them is only proven equal to Apple libm on
 exactly those values.
