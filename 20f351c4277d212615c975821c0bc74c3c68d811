@@ -1,0 +1,18 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "dfb98abbcf02d70e1a9c547a0210d12f6e0dfb39",
+  "cost_usd": 1.2891037,
+  "findings": [
+    {
+      "file": "library/library_test.go",
+      "line": 221,
+      "message": "TestAnalyze covers only failed, cancelled and unknown-backend runs, and the CLI test only failing files, so no test takes Analyze through a successful analysis and save. The headline promises are therefore untested end to end: a second run finds everything up to date after folder.Sync, an interrupted run continues, and Force analyzes again. Add a test with a stub backend or plugin that analyzes, re-syncs, expects nothing pending, then forces.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze/compare/use over CDB libraries, and adds fragmented MP4 support and symbol-based lookup for rekordbox 7.2.19. I found no blocking defects by reading; I ran no tests and could not read the CDB module's source. The main gap is that no test covers a successful analyze run.",
+  "tree": "20f351c4277d212615c975821c0bc74c3c68d811",
+  "version": 1
+}
