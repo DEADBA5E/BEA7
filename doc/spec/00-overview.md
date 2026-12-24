@@ -162,8 +162,8 @@ from the track's ANLZ files under `share/`.
 `go run ./cmd/contract` prints the output JSON schema and these expectations into `contract/`, so a
 change to either needs a human approval.
 
-Version: the goldens are rekordbox **7.2.14**'s output. `rekordbox` verifies its binary
-addresses against **7.2.20.0354**, the version installed on the reference Mac, whose analysis still
+Version: the goldens are rekordbox **7.2.14**'s output. `rekordbox` runs only
+on the versions in `rekordbox.VerifiedVersions`, **7.2.19.0342** and **7.2.20.0354**, whose analysis
 matches the 7.2.14 goldens exactly (16/16 Wired tracks, every field).
 
 ## Test tiers and the data they need
@@ -175,7 +175,7 @@ is missing:
 | Data | How tests find it | Used by |
 |------|-------------------|---------|
 | rekordbox 7 install (weights, tracker tables) | `/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`; or an exported asset pack in `RB_ASSETS`, or a build with `-tags embedassets` | every whole-track test, `assets` |
-| rekordbox 7.2.20.0354 on macOS arm64 | as above | the `rekordbox` backend (built as a plugin into `.cache/plugins`): `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `backend/backendtest`, `engines/rekordbox`, `engines/rekordbox/internal/research` |
+| rekordbox 7.2.19.0342 or 7.2.20.0354 on macOS arm64 (the research drivers: 7.2.20.0354 only) | as above | the `rekordbox` backend (built as a plugin into `.cache/plugins`): `analyze` (`TestWired/rekordbox`, `compare`, `TestOptions`), `backend/backendtest`, `engines/rekordbox`, `engines/rekordbox/internal/research` |
 | Wired CD audio | `RB_WIRED` (a directory with the 16 MP3s); else `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`; else `os.UserCacheDir()/deadbea7/wired`, downloaded there from the Internet Archive (SHA-256 checked) only when a test needs it and the rekordbox assets are present, or `RB_WIRED_DOWNLOAD=1` | `analyze`, `backend/backendtest`, `engines/go/pipeline`, `engines/go/audio/mpg123`, `engines/rekordbox` |
 | collection FLACs | found by size and SHA-256 under `RB_COLLECTION` (default `~/Music`) | `analyze` and `engines/go/pipeline` `TestCollection` |
 | proof-of-concept stage dumps | `RB_STAGES`, else `.cache/stages` (a symlink to DEADBEA7-v0's `.cache`, gitignored) | deep per-stage comparisons in `engines/go/audio/pcm`, `engines/go/beat/*`, `engines/go/key`, `engines/go/phrase`, `engines/go/cue`, `engines/go/cue/model`, and the dump cross-check in `engines/go/pipeline` |

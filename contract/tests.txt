@@ -1674,6 +1674,11 @@ github.com/DEADBA5E/DEADBEA7/engines/rekordbox
       bad-us
       no-beats
       truncated
+  TestSymbolHeader
+    reject
+      ambiguous
+      missing
+    resolved
   TestWired [slow]
     options
       all

@@ -34,6 +34,9 @@ func TestBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	bins, err := Build(context.Background(), rt)
+	if errors.Is(err, rekordbox.ErrVersion) {
+		t.Skip(err)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -90,7 +90,7 @@ The `analyze` package returns one `Result` for an audio file from a backend:
 
 rekordbox's model weights and lookup tables are read from a local install (`/Applications/rekordbox 7/rekordbox.app`, or `RB_APP`), from a pack exported with `deadbea7 assets` (`RB_ASSETS`), or embedded with `-tags embedassets`; this repository contains no rekordbox code, binaries or weights. [doc/spec/00-overview.md](doc/spec/00-overview.md) walks through the pipeline and links the reverse-engineering notes for every stage.
 
-The goldens are rekordbox 7.2.14's output. The rekordbox backend verifies its addresses against 7.2.20.0354, the version installed on the reference Mac, whose analysis still matches the 7.2.14 goldens exactly.
+The goldens are rekordbox 7.2.14's output. The rekordbox backend finds the app's functions by symbol name and runs only on versions whose analysis has matched those goldens exactly: 7.2.19.0342 and 7.2.20.0354.
 
 ## Setup
 
@@ -104,7 +104,7 @@ god test -short
 
 `god test -short` needs no data and is what CI runs. `god test` adds the heavy exactness tests, which skip with a reason when their data is missing:
 
-- a rekordbox 7 install (weights and tables) for every whole-track test, and rekordbox 7.2.20.0354 on macOS arm64 for the rekordbox backend;
+- a rekordbox 7 install (weights and tables) for every whole-track test, and rekordbox 7.2.19.0342 or 7.2.20.0354 on macOS arm64 for the rekordbox backend;
 - the WIRED CD audio: `RB_WIRED`, `~/Downloads/The_WIRED_CD_Rip_Sample_Mash_Share-2769`, or a download from the [Internet Archive](https://archive.org/details/The_WIRED_CD_Rip_Sample_Mash_Share-2769) into your cache directory (made only when a test needs it and rekordbox is installed, or with `RB_WIRED_DOWNLOAD=1`);
 - optionally recorded dumps of rekordbox's intermediate stages (`RB_STAGES`, or `.cache/stages`) for the deepest per-stage comparisons.
 
