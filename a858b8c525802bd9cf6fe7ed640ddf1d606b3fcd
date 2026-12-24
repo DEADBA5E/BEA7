@@ -1,0 +1,30 @@
+{
+  "base": "52a49cf8f204cfa4b10995a9fcd97dfa915d4817",
+  "commit": "d25eed1bbd6bc62026e54922f2cd1ef95681b650",
+  "cost_usd": 1.1195043,
+  "findings": [
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 259,
+      "message": "The symlink check is lexical only: `y -\u003e ..` followed by `z -\u003e y/../..` passes `inside` but points outside the install directory once `y` resolves. Hard-link targets are also not run through `noSymlinkParent`. The pinned release is protected by its sha256, but `latest` and `DEADBEA7_ML_RELEASE` trust only the manifest, so a bad archive could leave links that escape the cache dir. Resolve link targets against links already extracted, or reject `..` in Linkname entirely.",
+      "severity": "advice"
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 3,
+      "message": "The sentence still says the `analyze` package has \"two backends\" but now lists `ml` as a third. 18-backends.md was updated to say three, so agents reading AGENTS.md get a contradictory count.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec/00-overview.md",
+      "line": 178,
+      "message": "The test-data table updates only some package names. It still names bare `rekordbox`, `pipeline` and `beat/*`, `key`, `phrase`, `cue` beside `engines/go/...` paths, so readers can't tell whether these are the old top-level packages, which no longer exist.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range adds an `ml` backend plugin that downloads and runs csquared's engine, and moves the go and rekordbox engines under engines/ with import, doc and contract paths updated. The move is mechanical and complete: no stale import, embed or generate paths remain. The new backend has two small hardening and documentation gaps.",
+  "tree": "a858b8c525802bd9cf6fe7ed640ddf1d606b3fcd",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "745e40b7c56768e95015d59b6bc228fc8b80e05f",
+  "commit": "3552e0c57aec2d5273428ecd39d8e2fe0e4ddc77",
+  "cost_usd": 1.5169278999999998,
+  "findings": [
+    {
+      "file": "internal/fp/fusion_test.go",
+      "line": 79,
+      "message": "Any fused instruction on an internal/fp source line containing `math.FMA(` counts as explicit, so an implicit fusion on that same line goes unreported (for example `math.FMA(a, b, c)*t + u`). No current line does this, but future edits in internal/fp could slip past the guard. Compare the number of fused ops on each line against the number of `math.FMA(` calls there, or require explicit FMA calls to sit on their own line.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds internal/fp, a pure-Go copy of arm64 conversion/FMA semantics and Apple libm's logf, expf, hypotf, sincosf, log10 and exp10, plus a vet analyzer that bans stdlib transcendentals and a test that rejects implicit FMA. The arithmetic, branch conditions and FMA32 double-rounding handling check out, and the change looks safe.",
+  "tree": "f9e1095a0fde4cd6a1d22ec3d6daab4dce566c5b",
+  "version": 1
+}

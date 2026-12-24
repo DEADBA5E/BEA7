@@ -1,0 +1,30 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "4f62e58b9b961d51e29ec0e3f88ed4fa68ffb7e0",
+  "cost_usd": 2.182617,
+  "findings": [
+    {
+      "file": "cmd/deadbea7/main.go",
+      "line": 15,
+      "message": "The usage text still lists `deadbea7 corpus [-share DIR] [-music DIR] ...`, but this commit removes `-music` and adds `-db`. Anyone running the command without arguments is told about a flag that now fails to parse and never learns about `-db`.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/masterdb/masterdb.go",
+      "line": 128,
+      "message": "The `time.Parse` error on `created_at` is thrown away. If a library stores timestamps in another layout (no milliseconds, no offset), every cue gets the zero time, all generations merge into one list, and corpus reports every track's cues as DIFF with no sign why. Return or count the parse error, or fall back to comparing the strings.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 142,
+      "message": "The cue lists are compared with `fmt.Sprint(got) == fmt.Sprint(want)` instead of `slices.Equal(got, want)`, which works because `masterdb.Cue` is comparable. That is not idiomatic Go and depends on formatting rather than value equality. `scoreTrack`'s rules (EXACT_RANGE fallback, NONE vs DIFF for phrase and cues) also have no test, though they could be tested without audio.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "`deadbea7 corpus` now reads rekordbox's encrypted master.db, decrypting it read-only into a temporary copy, and checks the DB BPM, key, phrase and newest auto cues against the pure-Go analysis. The decryption and WAL handling look correct and are tested. The findings are small: a stale usage string and a silently ignored timestamp parse error in the cue grouping.",
+  "tree": "c21d2085bb8f7bcc3b723c33a6d39366b1e3017c",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "072da50f519b0ba8b4ed8b920298ea367138df57",
+  "cost_usd": 2.31963,
+  "findings": [
+    {
+      "file": "analyze/json.go",
+      "line": 46,
+      "message": "MarshalJSON has a pointer receiver, so marshalling an analyze.Result value, or a []analyze.Result, bypasses it. That emits the raw Go fields (capitalized names, a Tags object, BPM×100) instead of the shape in contract/analyze.schema.json. A value receiver would make every marshalling path produce the contracted output.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/deadbea7/corpus.go",
+      "line": 131,
+      "message": "When a grid matches only under another BPM range, the code re-runs the analysis with that range to get the matching phrase. If that re-run fails, the error is dropped and r keeps the range-1 phrase, which is then scored against a PSSI analyzed under the other range. The track shows up as phrase DIFF instead of ERROR, which skews the corpus counts.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fixture/wired.go",
+      "line": 81,
+      "message": "The download uses http.Get with the default client, which has no timeout. A stalled Internet Archive connection would block the heavy tests until the package's go test timeout, instead of failing with a clear error. A client with a timeout, or a request tied to a context with a deadline, would avoid that.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds the public analyze package (one Result from the pure-Go or rekordbox backend, a per-field Compare and the JSON schema), the deadbea7 analyze/compare/corpus/assets commands, and committed goldens with on-demand downloads of the Wired CD audio. It looks safe: I found no blocking problems, only small robustness gaps.",
+  "tree": "adb423d50f6562e8935ed8b304610ecb27b7deca",
+  "version": 1
+}

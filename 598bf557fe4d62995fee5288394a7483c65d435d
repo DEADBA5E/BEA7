@@ -1,0 +1,30 @@
+{
+  "base": "745e40b7c56768e95015d59b6bc228fc8b80e05f",
+  "commit": "65c40b4c82de0637fc57f996c015923471539499",
+  "cost_usd": 1.4432425000000002,
+  "findings": [
+    {
+      "file": "internal/fp/logf.go",
+      "line": 60,
+      "message": "log64 returns math.NaN() (0x7ff8000000000001) for negative inputs, and the test pins that value for LogFixed(-1). Apple's log returns the default NaN 0x7ff8000000000000, which Log10 already copies through defaultNaN. A caller comparing LogFixed bits against Apple log on a negative or invalid input would see a mismatch, so return f64(defaultNaN) here.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec/14-fp.md",
+      "line": 39,
+      "message": "The spec says fpmath also exempts the applelibm test helper, but fpmath.go only skips _test.go files. It works today only because applelibm calls C, not the math package, so the spec is misleading. Either drop the claim or add the exemption.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/fusion_test.go",
+      "line": 78,
+      "message": "scanFusion treats any fused instruction on an internal/fp source line containing \"math.FMA(\" as explicit. An implicit x*y+z written on the same line as a math.FMA call would go unreported. Matching per instruction count, or requiring the line to be only the math.FMA call (as in fp.go's one-line wrappers), would make the guard sound.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds internal/fp, which ports the arm64 conversion, rounding and FMA helpers and Apple libm's logf, expf, hypotf, sincosf, log10 and exp10 to pure Go. It also adds the fpmath vet analyzer and an implicit-fusion assembly scan. I found no blocking bugs; the arithmetic, saturation bounds and branches check out, and only small doc and test points remain.",
+  "tree": "598bf557fe4d62995fee5288394a7483c65d435d",
+  "version": 1
+}

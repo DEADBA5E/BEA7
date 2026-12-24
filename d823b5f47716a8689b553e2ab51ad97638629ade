@@ -1,0 +1,30 @@
+{
+  "base": "745e40b7c56768e95015d59b6bc228fc8b80e05f",
+  "commit": "1d2e79a98cf60d35ea83e930d7731cb37ebe244e",
+  "cost_usd": 1.4079525,
+  "findings": [
+    {
+      "file": "internal/fp/log10.go",
+      "line": 74,
+      "message": "The comment, and doc/spec/14-fp.md line 124, say Exp10 returns +0 for negative NaNs. The code doesn't: `!(x \u003c 0)` is true for any NaN, so a negative NaN returns `x*DBL_MAX`, which is NaN. The Apple comparison tests check random bit patterns, which include negative NaNs, so the code most likely matches Apple and the docs are wrong. Fix the comment and the spec so later stages don't rely on a +0 that never happens.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/analyzers/fpmath/fpmath.go",
+      "line": 67,
+      "message": "The analyzer only looks at `*ast.SelectorExpr`, so with `import . \"math\"` a bare `Log(x)` or `Exp(x)` call gets through `god vet`. Also check `*ast.Ident` uses that resolve to a banned function in package math, and add a dot-import case to testdata/src/bad.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/logf.go",
+      "line": 27,
+      "message": "Logf runs `sort.Search` with a closure on every call, and the beat tracker calls it on every data point. `slices.BinarySearch(logfExceptionX, b)` is the idiomatic replacement, avoids the closure call per probe and gives identical results.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds internal/fp, a bit-exact Go port of the arm64 instruction helpers and the Apple libm functions, plus checks that ban standard-library transcendentals and implicit FMA. The arithmetic looks correct and is tested against Apple; the only problems are a wrong Exp10 NaN comment and spec line, a gap in the analyzer, and one non-idiomatic lookup.",
+  "tree": "d823b5f47716a8689b553e2ab51ad97638629ade",
+  "version": 1
+}

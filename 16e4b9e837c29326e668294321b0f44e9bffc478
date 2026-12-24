@@ -1,0 +1,48 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "feda26482a5f2d0e3b7e27db1c7e8d710d6f69e6",
+  "cost_usd": 1.2212237,
+  "findings": [
+    {
+      "file": "backend/compose.go",
+      "line": 187,
+      "message": "Cached values are gob-encoded as struct{ V T }. gob does not send a field whose value is zero, even when the field is a pointer, so a Key result of \u00260 is read back from the cache as nil. Key code 0 is a valid key (analyze accepts 0..23), so every cached run of a track in key 0 reports no key. The cache test uses key 101, so it does not catch this.",
+      "severity": "blocking"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 219,
+      "message": "The cache key covers the source file hash and the stage backend's name and version, but not which backend or version decoded the PCM. Within a run, every stage reads the decoder's PCM, so a stage result computed on one decoder's PCM is reused after `-stage decode=` (or the default backend) switches to another decoder. That breaks the 'same audio' promise whenever two decoders differ.",
+      "severity": "blocking"
+    },
+    {
+      "file": "cmd/deadbea7/analyze.go",
+      "line": 53,
+      "message": "`-stage decode=NAME` replaces o.Backend, so every stage without its own `-stage` also runs on NAME, not on `-backend`. Because decode is then deleted from the stages map, `-stage decode=X` on its own leaves the map empty and runs a plain whole-track analysis on X. The spec and the flag help say this flag only picks the decoder.",
+      "severity": "blocking"
+    },
+    {
+      "file": "analyze/analyze.go",
+      "line": 131,
+      "message": "analyze.Options.Stages accepts backend.Decode, but Compose always decodes on def and ignores use[Decode], so a library caller's decoder choice is silently dropped. Either honour it in Compose or reject it in Options.backend.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/compose.go",
+      "line": 219,
+      "message": "For the go backend, the cache key includes the module version but not the rekordbox weights and tables it loads (local install, RB_ASSETS or embedded). Switching or upgrading the assets therefore returns stale cached results. Add an asset identity to Info.Version or to the cache key.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec/18-backends.md",
+      "line": 125,
+      "message": "The spec says `fixture.Plugins` builds the plugins, but the helper is backendtest.Plugins.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds per-stage backend calls, a shared PCM file, composition of stages across backends, and a stage cache keyed by content and version. The protocol and composition look sound. The stage cache can return wrong results (key code 0 is lost, and the decoder is not part of the key), and `-stage decode=` changes more than the decoder.",
+  "tree": "16e4b9e837c29326e668294321b0f44e9bffc478",
+  "version": 1
+}

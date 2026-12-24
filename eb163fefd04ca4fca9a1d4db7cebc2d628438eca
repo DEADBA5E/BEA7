@@ -1,0 +1,24 @@
+{
+  "base": "023f6588ab9248c7ff6b8b54b583016c92dc3f19",
+  "commit": "c94e849c8f9368d5bdc154a4e10f7a9c852cab33",
+  "cost_usd": 1.9740171,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 15,
+      "message": "The example JSON puts the fields in the wrong order: path first, then bpm, beats, key, phrase, cues. analyze/json.go actually prints bpm, beats, cues, key, path, phrase (TestJSON/full shows this order). The README says this is what the tool prints, so a reader comparing the two will see a mismatch. Reorder the example to match the real output.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 71,
+      "message": "The Go snippet declares `r, err :=` twice in the same scope, so it won't compile if pasted as is. Change the second line to `r, err = ...`, or put it in its own example.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The commit rewrites the README around analyzing one file and explaining each output field, and points AGENTS.md at doc/spec and the goldens instead of the proof of concept. It is documentation only and safe to merge. The field values match the goldens and the code, but the example output and Go snippet don't match what the tool and compiler actually do.",
+  "tree": "eb163fefd04ca4fca9a1d4db7cebc2d628438eca",
+  "version": 1
+}

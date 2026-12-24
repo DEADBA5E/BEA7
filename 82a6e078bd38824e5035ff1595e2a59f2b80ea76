@@ -1,0 +1,48 @@
+{
+  "base": "a24d484577f54743d2a5e663705003520d5e45b8",
+  "commit": "0474db66b7079f1e061cc96cd00ed77175ac6727",
+  "cost_usd": 2.5691097000000003,
+  "findings": [
+    {
+      "file": "go.mod",
+      "line": 59,
+      "message": "The root module now has `replace github.com/csquared/deadalyze =\u003e ./engines/ml` and requires `deadalyze v0.0.0`. `go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7@latest`, which README.md lines 8 and 85 tell users to run, refuses any module whose go.mod has a replace directive. Other modules that import DEADBEA7 cannot resolve deadalyze v0.0.0 either. Vendor the client package into this module, or depend on a published version, instead of a local replace.",
+      "severity": "blocking"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 101,
+      "message": "The pinned sha256 is only checked when `m.Version == Release`, and `m.Version` comes from the downloaded manifest. A manifest that answers the pinned tag with another version string skips the pin, leaving only the hash that same manifest supplies. `m.Version` also goes unchecked into `filepath.Join(in.dir, m.Version)` (lines 103, 124), so `../..` extracts outside the cache. Check the pin whenever `in.release == Release`, require `m.Version == in.release` (except `latest`), and reject versions containing separators or `..`.",
+      "severity": "blocking"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 232,
+      "message": "The symlink and hardlink checks only look at the path text, and later entries are written through symlinks the archive already created. A chain such as `a/y -\u003e ../..` followed by `a/z -\u003e y/..` passes `inside` but resolves outside dst, and files written under `a/z/` land outside the install directory. This matters for releases that are not pinned (`DEADBEA7_ML_RELEASE`). Resolve symlinks before checking, or refuse entries whose parent directory is a symlink.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/ml.go",
+      "line": 52,
+      "message": "With `DEADBEA7_ML_RELEASE=latest`, `Info` reports the version as the literal string \"latest\". `backend.Cacheable` accepts that, so Compose keeps serving cached grids and keys after a new engine release changes the answers. Report the installed manifest's version, or a non-cacheable version until the engine is installed.",
+      "severity": "advice"
+    },
+    {
+      "file": "engines/ml/.github/workflows/test.yml",
+      "line": 0,
+      "message": "GitHub only runs workflows from the top-level .github/, and engines/ml is a separate module that the root `god test` skips. So nothing now runs the ML engine's Go tests, the Rust fmt/clippy/test job, or the build-script parse. The engine source the ml backend is meant to be tested against goes untested in CI; add those jobs to .github/workflows/check.yml.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec/00-overview.md",
+      "line": 104,
+      "message": "The spec index and data table now mix new and old paths: `pipeline`, `key`, `phrase`, `cue`, `waveform` and `rekordbox` still appear without the engines/ prefix, beside entries that have it (for example `engines/go/beat/frontend`, `pipeline`). Readers following the table to packages land on directories that no longer exist.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range grafts csquared's ML engine under engines/ml, adds an `ml` backend plugin that downloads and verifies its runtime, and moves the go and rekordbox engines under engines/. The move is mechanical and safe. Two things are not: the new local `replace` breaks the documented `go install …@latest`, and the pinned-checksum check can be bypassed.",
+  "tree": "82a6e078bd38824e5035ff1595e2a59f2b80ea76",
+  "version": 1
+}

@@ -1,0 +1,36 @@
+{
+  "base": "52a49cf8f204cfa4b10995a9fcd97dfa915d4817",
+  "commit": "8dede65e0f83e4c65e189c0b8b69350bd66e427f",
+  "cost_usd": 0.44364290000000006,
+  "findings": [
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 136,
+      "message": "The archive is renamed to `\u003cdir\u003e/\u003cversion\u003e` before checking that it holds `deadca7-ml-\u003cplatform\u003e`. If that check fails, or a cache directory shared across platforms already has another platform's tree there, the rename leaves or hits an existing directory. Every later run then fails until the user deletes it by hand. Rename only the platform subdirectory into place, or remove the directory when the check fails.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/runtime.go",
+      "line": 86,
+      "message": "Under `DEADBEA7_ML_RELEASE=latest`, `installed()` always returns false, so every plugin process fetches `manifest.json` before it can use a bundle that is already extracted. With latest, analysis fails offline even though the runtime is on disk.",
+      "severity": "advice"
+    },
+    {
+      "file": "backend/ml/ml_test.go",
+      "line": 283,
+      "message": "`analyzeFake` covers only the whole-track `Analyze`. Neither the per-stage `Beats` nor `Key` call is tested, and those are the paths `-stage beats=ml` uses. They read `Audio.Source`, use the default BPM range, and skip the no-grid check for key-only requests. A regression there would go unnoticed.",
+      "severity": "advice"
+    },
+    {
+      "file": "AGENTS.md",
+      "line": 5,
+      "message": "AGENTS.md still says changes must keep \"both backends\" matching the goldens. There are now three, and `ml` deliberately does not match. Update the line so agents don't try to make `ml` conform.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The commit adds an `ml` backend plugin. It runs csquared's engine for beats and key, downloading a pinned, checksummed runtime and extracting it with symlink and hard-link checks. It looks safe: I found no blocking bugs, only robustness and test-coverage gaps.",
+  "tree": "5a35ed99f3dd35d159b42d31e742ac985dd311cc",
+  "version": 1
+}

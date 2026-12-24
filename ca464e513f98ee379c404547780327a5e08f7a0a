@@ -1,0 +1,24 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "cc4d031d724afa7302418e59afaa776a7cc2ec4d",
+  "cost_usd": 1.3011335,
+  "findings": [
+    {
+      "file": "pipeline/backend.go",
+      "line": 41,
+      "message": "The cache version comes from debug.ReadBuildInfo().Main.Version, which is the version of whichever program's main module is running, not DEADBEA7's. A program that imports analyze and sets Options.Cache keeps its own version when it upgrades the DEADBEA7 dependency, so it gets cached stage results computed by the old analysis code. Look up github.com/DEADBA5E/DEADBEA7 in bi.Deps, and use Main only when Main.Path is this module.",
+      "severity": "blocking"
+    },
+    {
+      "file": "analyze/analyze.go",
+      "line": 126,
+      "message": "Setting Options.Cache always routes through backend.Compose. The rekordbox backend has no per-stage calls, so `analyze -cache -backend rekordbox` and `compare` with the cache always fail with ErrUnimplemented on decode, and the slowest backend can never be cached. Either fall back to the whole-track call (with a whole-result cache key) or reject the combination with a clear error, and document it in 18-backends.md.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This adds pluggable backends over gRPC, per-stage calls, a PCM file that every backend reads, and a stage cache. This commit fixes the cache keys for zero values, the decoder and assets. The design is sound, but the go backend's cache version reads the version of the program's main module rather than DEADBEA7's, so library users can get stale cached results.",
+  "tree": "ca464e513f98ee379c404547780327a5e08f7a0a",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "base": "745e40b7c56768e95015d59b6bc228fc8b80e05f",
+  "commit": "020636724b60d395bea2226e57a29cf23b254fb2",
+  "cost_usd": 1.371225,
+  "findings": [
+    {
+      "file": "internal/fp/fp.go",
+      "line": 44,
+      "message": "Fmaxnm and Fminnm are named after the arm64 FMAXNM and FMINNM instructions, and spec §2 maps them to those instructions. On a ±0 tie, though, they return the first operand, while the hardware returns +0 for max and −0 for min. If a later stage ports a real fmaxnm/fminnm from the disassembly using these helpers, the sign of zero will be wrong. Either match the instruction or rename the helpers, e.g. to describe the reference code's comparison.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/fusion_test.go",
+      "line": 76,
+      "message": "The scan treats any fused instruction as explicit if its source line in internal/fp contains \"math.FMA(\". A line such as `math.FMA(a, b, c) + d*e` could therefore hide an implicit fusion in the very package that defines the rules. Requiring each such line to be a single math.FMA call, or checking only fp.go's wrapper lines, would close the gap.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/fp/applelibm/applelibm.go",
+      "line": 27,
+      "message": "Exp10Slice and Log10Slice size the C loop by len(x), while Hypotf and SincosfRange size it by len(out) or len(s). None of them checks that the other slices are at least that long. A mismatched call makes C read or write past the end of a Go slice, which corrupts memory silently instead of panicking. Add a length check before the cgo call.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit ports v0's bit-exact floating-point layer: arm64 instruction helpers, pure-Go copies of Apple's libm functions, an exception table and digests. It also enforces the numerics rules with a god vet analyzer (fpmath) and an assembly scan that fails on implicit fused multiply-add. I found no correctness bugs in the arithmetic, so it is safe to merge; three minor issues are listed as advice.",
+  "tree": "053396d34a1aae0730f1322f9b8e03aa2bfb88d3",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "72ffa67bc6c5ad5a2bdb75e9dc6ba1e627c950d1",
+  "commit": "8d3c1cbe7a63b32228aa5209487d4a4594238a8e",
+  "cost_usd": 0.49428530000000004,
+  "findings": [
+    {
+      "file": "8d3c1cb",
+      "line": 0,
+      "message": "The message says the beat front end \"accepts any filter frequency, not only those of 44.1 and 48 kHz\". That is not true: bpwStage (beat/ba2/frontend.go:48) still calls uba.AppleSinh, which panics for any argument outside the 44.1/48 kHz sinh table, and uba.checkRate still rejects other rates. Readers of the release notes would expect other rates to work. Narrow the claim to the sincos half, or say that sinh still limits the supported rates.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves Apple's cos and __sincos_stret transcriptions from waveform into fp. The beat filter design and waveform now call fp.Sincos and fp.Cos, and the recorded sincos table is gone. The code change is sound and keeps the same results, but the commit message overstates what callers gain.",
+  "tree": "8d71c70b9cf7d85ffd5b88a28e50e7766ae05589",
+  "version": 1
+}
