@@ -120,6 +120,9 @@ bool), moriage (+0x38, bool), moriage_pos_judge (+0x40), moriage_pos_4/8/16_pos_
 columns are stored as (v != 0). Field names come from the binary's assertion strings
 ("!result->moriage_pos_judge" ...). Local `share/` files are not XOR-masked; exported files are.
 
+The kind numbers depend on the mood. For mid, 1 is Intro, 2-7 Verse 1-6, 8 Bridge, 9 Chorus and 10
+Outro. For high and low, see [Deep Symmetry's ANLZ notes](https://djl-analysis.deepsymmetry.org/rekordbox-export-analysis/anlz.html#song-structure-tag).
+
 ## 7. Stage C (Analyze_CD pass 2, Sub_Main_C) [V]
 
 `stagec.go` (driver), `stagec_beats.go` (per-beat analysers), `stagec_rhythm.go`
