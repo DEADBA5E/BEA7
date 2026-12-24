@@ -17,7 +17,7 @@ const usage = `usage:
   deadbea7 compare [-a go] [-b rekordbox] [-range N] FILE...
   deadbea7 backends
   deadbea7 corpus [-db master.db] [-share DIR] [-n N] [-seed S]
-  deadbea7 library [-backend go] [-j N] [-range N] [-select=false] LIBRARY.cdb ROOT
+  deadbea7 library [-again] [-backend go] [-j N] [-range N] [-select=false] LIBRARY.cdb ROOT
   deadbea7 assets [-app rekordbox.app] [-out DIR]`
 
 var errReported = errors.New("errors reported per file")

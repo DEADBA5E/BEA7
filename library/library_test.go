@@ -39,7 +39,7 @@ func TestSave(t *testing.T) {
 	if p, err := Pending(ctx, db, Provider); err != nil || len(p) != 1 {
 		t.Fatalf("pending %v, %v, want the track", p, err)
 	}
-	if err := Save(ctx, db, track.Uuid, result(), Source{Provider: Provider, Version: "1"}, true); err != nil {
+	if err := Save(ctx, db, track.Uuid, result(), Source{Provider: Provider, Version: "1"}, Options{Select: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := cdb.Validate(ctx, db); err != nil {
@@ -99,7 +99,7 @@ func TestSave(t *testing.T) {
 	t.Run("unselected", func(t *testing.T) {
 		other := result()
 		other.BPM = 6300
-		if err := Save(ctx, db, track.Uuid, other, Source{Provider: ProviderRekordbox, Version: "2"}, false); err != nil {
+		if err := Save(ctx, db, track.Uuid, other, Source{Provider: ProviderRekordbox, Version: "2"}, Options{}); err != nil {
 			t.Fatal(err)
 		}
 		lib, err := cdb.Load(ctx, db)
@@ -120,6 +120,20 @@ func TestSave(t *testing.T) {
 		}
 		if a := lib.Analyses; a[0].Selected+a[1].Selected != 0 || a[2].Selected != 1 || *lib.Tracks[0].Bpm100 != 6300 {
 			t.Errorf("analyses %+v, track bpm %d", a, *lib.Tracks[0].Bpm100)
+		}
+	})
+	t.Run("again", func(t *testing.T) {
+		newer := result()
+		newer.BPM = 6400
+		if err := Save(ctx, db, track.Uuid, newer, Source{Provider: ProviderRekordbox, Version: "3"}, Options{Again: true}); err != nil {
+			t.Fatal(err)
+		}
+		lib, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a := lib.Analyses; len(a) != 3 || a[1].Selected != 0 || a[2].Selected != 1 || *a[2].Version != "3" || len(lib.BeatGrids) != 2 || *lib.Tracks[0].Bpm100 != 6400 {
+			t.Errorf("analyses %+v, %d grids, track bpm %d", a, len(lib.BeatGrids), *lib.Tracks[0].Bpm100)
 		}
 	})
 }

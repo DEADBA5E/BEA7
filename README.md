@@ -65,6 +65,8 @@ deadbea7 compare track.mp3                        # run two backends (-a go -b r
 deadbea7 backends                                 # list the backends and plugins installed
 deadbea7 corpus -n 100                            # score against your rekordbox collection
 deadbea7 library -j 2 main.cdb ~/Music            # analyze a CDB library's tracks into it
+deadbea7 library -backend rekordbox -select=false main.cdb ~/Music   # add a second analysis to compare
+deadbea7 library -again main.cdb ~/Music          # replace this backend's analyses with new ones
 deadbea7 assets -out assets                       # export the weights and tables from rekordbox
 ```
 

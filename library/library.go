@@ -25,6 +25,7 @@ const (
 )
 
 type Options struct {
+	Again   bool
 	Analyze analyze.Options
 	Jobs    int
 	Select  bool
@@ -72,9 +73,9 @@ func Promote(ctx context.Context, db *sql.DB, provider string) error {
 		return errors.Wrap(err, "library")
 	}
 	defer tx.Rollback()
-	const newest = `(SELECT a.uuid FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1)`
-	const stale = `SELECT t.uuid, ` + newest + ` AS want FROM tracks t WHERE EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1)
-		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.selected=1)`
+	const newest = `(SELECT a.uuid FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1)`
+	const stale = `SELECT t.uuid, ` + newest + ` AS want FROM tracks t WHERE EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL)
+		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?1 AND a.version IS NOT NULL AND a.selected=1)`
 	rows, err := tx.QueryContext(ctx, stale, provider)
 	if err != nil {
 		return errors.Wrap(err, "library")
@@ -115,7 +116,7 @@ func selectAnalysis(ctx context.Context, tx *sql.Tx, track, analysis string) err
 
 func Pending(ctx context.Context, db cdb.DBTX, provider string) ([]Track, error) {
 	rows, err := db.QueryContext(ctx, `SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL
-		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=?) ORDER BY file_path`, provider)
+		AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL) ORDER BY file_path`, provider)
 	if err != nil {
 		return nil, errors.Wrap(err, "library")
 	}
@@ -136,12 +137,16 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	if err != nil {
 		return err
 	}
-	if o.Select {
+	if o.Select && !o.Again {
 		if err := Promote(ctx, db, src.Provider); err != nil {
 			return err
 		}
 	}
-	tracks, err := Pending(ctx, db, src.Provider)
+	done := src.Provider
+	if o.Again {
+		done = ""
+	}
+	tracks, err := Pending(ctx, db, done)
 	if err != nil {
 		return err
 	}
@@ -186,12 +191,13 @@ func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, 
 	r.Path = t.Path
 	mu.Lock()
 	defer mu.Unlock()
-	return Save(ctx, db, t.UUID, r, src, o.Select)
+	return Save(ctx, db, t.UUID, r, src, o)
 }
 
-// ! A selected analysis replaces the track's current one and gives the track its tempo and key, which
-// ! device exports read; otherwise it is kept alongside for comparison.
-func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, src Source, selected bool) error {
+// ! A selected analysis becomes the track's current one and gives it its tempo and key, which device
+// ! exports read; otherwise it is kept alongside for comparison. Options.Again replaces the provider's
+// ! earlier analyses of the track, and the new one is selected if one of those was.
+func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, src Source, o Options) error {
 	lib, err := ToCDB(trackUUID, r, src)
 	if err != nil {
 		return err
@@ -201,6 +207,14 @@ func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, 
 		return errors.Wrap(err, "library")
 	}
 	defer tx.Rollback()
+	selected := o.Select
+	if o.Again {
+		replaced, err := remove(ctx, tx, trackUUID, src.Provider)
+		if err != nil {
+			return err
+		}
+		selected = selected || replaced
+	}
 	if err := cdb.SaveTx(ctx, tx, lib); err != nil {
 		return err
 	}
@@ -210,6 +224,21 @@ func Save(ctx context.Context, db *sql.DB, trackUUID string, r *analyze.Result, 
 		}
 	}
 	return errors.Wrap(tx.Commit(), "library")
+}
+
+// ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
+func remove(ctx context.Context, tx *sql.Tx, track, provider string) (selected bool, err error) {
+	const analyses = "SELECT uuid FROM analyses WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS ("+analyses+" AND selected=1)", track, provider).Scan(&selected); err != nil {
+		return false, errors.Wrap(err, "library")
+	}
+	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN ("+analyses+")", track, provider); err != nil {
+			return false, errors.Wrap(err, "library")
+		}
+	}
+	_, err = tx.ExecContext(ctx, "DELETE FROM analyses WHERE track_uuid=? AND provider=? AND version IS NOT NULL", track, provider)
+	return selected, errors.Wrap(err, "library")
 }
 
 func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error) {

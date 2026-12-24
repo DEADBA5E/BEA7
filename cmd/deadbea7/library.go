@@ -15,6 +15,7 @@ import (
 
 func libraryCmd(ctx context.Context, args []string) error {
 	fl := flag.NewFlagSet("library", flag.ContinueOnError)
+	again := fl.Bool("again", false, "analyze every track again, replacing this backend's earlier analyses")
 	name := fl.String("backend", string(analyze.Go), "backend that analyzes the tracks")
 	jobs := fl.Int("j", 1, "tracks to analyze at the same time")
 	sel := fl.Bool("select", true, "make this each track's selected analysis; false keeps it alongside for comparison")
@@ -34,7 +35,7 @@ func libraryCmd(ctx context.Context, args []string) error {
 	}
 	defer db.Close()
 	var done, failed int
-	err = library.Analyze(ctx, db, fl.Arg(1), library.Options{Analyze: analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*name)}, Jobs: *jobs, Select: *sel}, func(o library.Outcome) {
+	err = library.Analyze(ctx, db, fl.Arg(1), library.Options{Again: *again, Analyze: analyze.Options{BPMRange: *rng, Backend: analyze.Backend(*name)}, Jobs: *jobs, Select: *sel}, func(o library.Outcome) {
 		if o.Err != nil {
 			failed++
 			fmt.Fprintf(os.Stderr, "deadbea7: %s: %v\n", o.Track.Path, o.Err)
