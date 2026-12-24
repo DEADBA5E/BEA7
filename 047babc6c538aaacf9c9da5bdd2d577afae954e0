@@ -1,0 +1,18 @@
+{
+  "base": "eaed894213a2e11e27fe4a6811166564c8caa535",
+  "commit": "9191d37580bff3f1fa311de7299b97f7e3988506",
+  "cost_usd": 0.4206258,
+  "findings": [
+    {
+      "file": "library/compare.go",
+      "line": 94,
+      "message": "No test covers what loadParts loads: TestCompare never calls Compare while both go and rekordbox analyses are fresh, and the CLI compare tests save results that differ only in BPM. If loadParts returned early or skipped an engine's parts, go and rekordbox results with different beats or cues could be reported as identical with every test passing. Add a TestCompare case with the same BPM and key but different beats or cues, and check Differences.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Compare now reads beats, cues, waveforms and files only for tracks with both go and rekordbox analyses, the only pair whose details the CLI reports. The change is safe; the one gap is test coverage of the detail comparison.",
+  "tree": "047babc6c538aaacf9c9da5bdd2d577afae954e0",
+  "version": 1
+}
