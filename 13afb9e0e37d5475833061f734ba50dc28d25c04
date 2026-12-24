@@ -1,0 +1,24 @@
+{
+  "base": "cc7e6043acf476991abe1ef06b6008a99ff716ab",
+  "commit": "ca5c3aaffcfc30ba81965d34661d2ef80824fb89",
+  "cost_usd": 1.1491395999999998,
+  "findings": [
+    {
+      "file": "internal/cli/compare.go",
+      "line": 72,
+      "message": "`compare -json` encodes only Comparison's findings, path and title; the notes and the unexported `parts` are dropped. A track listed because go and rekordbox differ only in beats, cues, phrases, loudness, waveforms or files prints matching BPM and key with no reason, so JSON users can't see what differs. Include the differences in each object.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library_test.go",
+      "line": 217,
+      "message": "No test sets Options.Force, and TestAnalyze covers only failures, cancellation and an unknown backend. A regression where `-force` still skips up-to-date tracks, or where a normal run re-analyzes them, would pass. Save an analysis for one of the failing tracks, then check it is reported only with Force.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Replaces the CLI with analyze, compare and use over CDB libraries, and adds fragmented MP4 decoding and symbol-based rekordbox 7.2.19 support. I found no blocking problems, but could not read the CDB v0.2.0 module source, so its sync, source and CLI behavior is taken on trust.",
+  "tree": "13afb9e0e37d5475833061f734ba50dc28d25c04",
+  "version": 1
+}
