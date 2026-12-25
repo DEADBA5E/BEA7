@@ -1,0 +1,18 @@
+{
+  "base": "804b8fc8ee9ad3d22977afbf6fa453dda9a83435",
+  "commit": "5df4318eb4b22ebcd10576c027f2a0d7d0b110d8",
+  "cost_usd": 0.4111266,
+  "findings": [
+    {
+      "file": "library/library.go",
+      "line": 243,
+      "message": "Use also writes to the library, but with direct UPDATEs in use() that never go through cdb.CheckWritable or cdb.SaveTx. Unless source.Open or the connection already refuses writes (I could not read the CDB module to check), `deadbea7 use` on a DEADCA7 library would modify a file that is meant to be read-only, or fail with a raw SQL error. Call CheckWritable at the start of Use as well and add a version 1 test for it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves to a CDB version that reads and writes format 2, and makes Analyze refuse a read-only library before doing any work. The Analyze change looks sound, but Use has no matching check. I could not read the CDB module source, so its behavior is inferred from this repository.",
+  "tree": "a6050a4c024e4b4ebb75c61e12c2793cea7d56c1",
+  "version": 1
+}
