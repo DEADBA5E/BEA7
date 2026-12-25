@@ -1,7 +1,7 @@
 github.com/DEADBA5E/C0DE v0.0.0-20261201173357-b5ad1c010aa0 h1:QwVAhmhL3fV2y6rkMO7EbTqsvSX7anbdUgJhFGTMvSk=
 github.com/DEADBA5E/C0DE v0.0.0-20261201173357-b5ad1c010aa0/go.mod h1:QMpRuAx8w0PviOBvlQGovrtlVhKpPxcNWGphgKf6jPE=
-github.com/DEADBA5E/CDB v0.3.0 h1:EgM1EX0djJIAuVSDYdKhXC8nVWYPw7j8wDuzsXNBqrA=
-github.com/DEADBA5E/CDB v0.3.0/go.mod h1:n9ItYSL+FkmV4ZdAoCptzEoeIne9w6XWWlZxoHUdDTw=
+github.com/DEADBA5E/CDB v0.4.0 h1:6c/gfCV+LhJyt10Gs9lrcn1Z3kXvNijvmKnLZ/FQ8J8=
+github.com/DEADBA5E/CDB v0.4.0/go.mod h1:n9ItYSL+FkmV4ZdAoCptzEoeIne9w6XWWlZxoHUdDTw=
 github.com/bufbuild/protocompile v0.14.1 h1:iA73zAf/fyljNjQKwYzUHD6AD4R8KMasmwa/FBatYVw=
 github.com/bufbuild/protocompile v0.14.1/go.mod h1:ppVdAIhbr2H8asPk6k4pY7t9zB1OU5DoEw9xY/FUi1c=
 github.com/cockroachdb/errors v1.14.0 h1:EfdVEJpN3z8rPMo43Yit59LxoiIa470fSXpZXuEs+ZI=
