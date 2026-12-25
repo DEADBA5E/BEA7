@@ -1,0 +1,11 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "22095ce280f8440bbad919d73ede8997cc56eaef",
+  "cost_usd": 0.8040497,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT license, a THIRD_PARTY_NOTICES file for the ported or followed projects, and libc++'s license text, and updates the README's license section. No code changes; the paths named in the notices exist and match the origins documented in the source and doc/spec, so it is safe.",
+  "tree": "d2a21d3c80b3a577c3d242665eb508b6f0909839",
+  "version": 1
+}
