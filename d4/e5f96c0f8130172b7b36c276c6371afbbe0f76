@@ -1,0 +1,18 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "0430c31802aa617a09e8dcaa6bb56d9320a59731",
+  "cost_usd": 0.7092731000000001,
+  "findings": [
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 187,
+      "message": "The libc++ notice lists `engines/go/cue/select.go` as a Go rewrite of libc++'s sorting functions, but that file only calls `libcxxSort`; the rewrite is all in `sort.go`. Since README says MIT applies except to the listed parts, this wrongly puts the project's own cue-selection code under Apache-2.0 WITH LLVM-exception. List only `sort.go`.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "The change licenses DEADBEA7 under MIT, adds THIRD_PARTY_NOTICES for parts from other projects, and updates the README to point at both. It touches no code and is safe; one notice names a file that holds no third-party code.",
+  "tree": "d4e5f96c0f8130172b7b36c276c6371afbbe0f76",
+  "version": 1
+}
