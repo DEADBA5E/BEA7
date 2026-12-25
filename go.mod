@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/DEADBA5E/C0DE v0.0.0-20261201173357-b5ad1c010aa0
-	github.com/DEADBA5E/CDB v0.3.0
+	github.com/DEADBA5E/CDB v0.4.0
 	github.com/cockroachdb/errors v1.14.0
 	github.com/csquared/deadalyze v0.0.0-20261017075218-24f3132bc70b
 	github.com/hashicorp/go-hclog v1.6.3

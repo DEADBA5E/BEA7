@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -249,6 +250,22 @@ func TestPending(t *testing.T) {
 }
 
 func TestAnalyze(t *testing.T) {
+	t.Run("version 1 library", func(t *testing.T) {
+		db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "v1.cdb"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if _, err := db.ExecContext(t.Context(), "PRAGMA user_version = 1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := Analyze(t.Context(), db, "", Options{}, nil); err == nil || !strings.Contains(err.Error(), "read-only") {
+			t.Errorf("got %v, want a read-only error", err)
+		}
+		if _, _, err := Use(t.Context(), db, Provider, false, nil); err == nil || !strings.Contains(err.Error(), "read-only") {
+			t.Errorf("use: got %v, want a read-only error", err)
+		}
+	})
 	db, err := cdb.OpenMemory(t.Context())
 	if err != nil {
 		t.Fatal(err)

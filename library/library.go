@@ -139,6 +139,9 @@ func within(ctx context.Context, db cdb.DBTX, scopes []string) (map[string]bool,
 }
 
 func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report func(Outcome)) error {
+	if err := cdb.CheckWritable(ctx, db); err != nil {
+		return errors.Wrap(err, "library")
+	}
 	src, err := NewSource(ctx, o.Analyze.Backend)
 	if err != nil {
 		return err
@@ -243,6 +246,9 @@ func Use(ctx context.Context, db *sql.DB, provider string, imported bool, scopes
 		return 0, 0, errors.Wrap(err, "library")
 	}
 	defer tx.Rollback()
+	if err := cdb.CheckWritable(ctx, tx); err != nil {
+		return 0, 0, errors.Wrap(err, "library")
+	}
 	tracks, err := Tracks(ctx, tx, scopes)
 	if err != nil {
 		return 0, 0, err
