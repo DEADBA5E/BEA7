@@ -1,0 +1,18 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "816648b7c860278d14ce0b11a7be59de0a20ffb7",
+  "cost_usd": 0.9945641999999999,
+  "findings": [
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 192,
+      "message": "JUCE is missing: engines/go/cue/pcm.go says it reproduces juce::Interpolators::LagrangeTraits::valueAtOffset \"op by op\" and juce's GenericInterpolator. README says everything not listed here is MIT, so this file is presented as plain MIT with no JUCE attribution, and the closing section names only Apple and rekordbox. Add a JUCE entry with the license and copyright notice of the JUCE version rekordbox bundles.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT LICENSE, a THIRD_PARTY_NOTICES file for ported code, and a README pointer to both. It changes no code and is safe, but the notices miss one third-party port.",
+  "tree": "60cb02bc9e0f929ec978767caef98fa4fb08fa59",
+  "version": 1
+}
