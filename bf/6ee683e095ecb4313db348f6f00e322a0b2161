@@ -1,0 +1,18 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "aa6c3af986740bd0eacc7a2f92666374bf20367e",
+  "cost_usd": 0.29030799999999995,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 61,
+      "message": "mpg123 is not the only third-party port: engines/go/beat/beatnet/fft.go is a Go port of DUCC0's pocketfft (doc/spec/12-model-numerics.md §3 says so), which as I recall is BSD-3-Clause upstream. BSD-3 requires keeping its copyright notice, conditions and disclaimer, and the repo has none, so this line and LICENSE present that code as plain MIT by DEADBA5E. Confirm the upstream license, add its notice (e.g. beside fft.go), and name it as an exception here.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT LICENSE at the repository root and updates the README to say everything except the mpg123 port is MIT. No code changes; the only problem is that the stated exceptions miss one other third-party port.",
+  "tree": "bf6ee683e095ecb4313db348f6f00e322a0b2161",
+  "version": 1
+}
