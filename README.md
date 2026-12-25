@@ -58,4 +58,4 @@ The full tests need rekordbox 7 and download the WIRED CD; without them they ski
 
 ## License
 
-`engines/go/audio/mpg123` is a Go port of libmpg123 1.15.3 under the LGPL-2.1 ([LICENSE](engines/go/audio/mpg123/LICENSE), [AUTHORS](engines/go/audio/mpg123/AUTHORS.mpg123)); a program that links it must let its users replace that part. This repository contains no rekordbox code, binaries or weights. The WIRED CD tracks used by the tests are Creative Commons licensed and are downloaded, never committed.
+[MIT](LICENSE), except the parts listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES). One of them, `engines/go/audio/mpg123`, is a Go port of libmpg123 1.15.3 under the LGPL-2.1; a program that links it must let its users replace that part. This repository contains no rekordbox code, binaries or weights. The WIRED CD tracks used by the tests are Creative Commons licensed and are downloaded, never committed.
