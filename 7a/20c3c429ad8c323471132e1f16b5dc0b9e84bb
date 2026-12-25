@@ -1,0 +1,11 @@
+{
+  "base": "804b8fc8ee9ad3d22977afbf6fa453dda9a83435",
+  "commit": "cf0b5f4d27e6fc34946c9f4ccb4e5f4e45afc73d",
+  "cost_usd": 0.37247840000000004,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves to CDB v0.4.0 and makes Analyze and Use refuse read-only (version 1) libraries before doing any work; I found no problems in the repository's code. I couldn't read the CDB v0.4.0 source and ran no tests, so CheckWritable's behavior and whether the CLI's earlier t.Sync call also refuses these libraries are unverified.",
+  "tree": "7a20c3c429ad8c323471132e1f16b5dc0b9e84bb",
+  "version": 1
+}
