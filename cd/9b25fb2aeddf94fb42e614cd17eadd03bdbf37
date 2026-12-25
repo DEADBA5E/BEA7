@@ -1,0 +1,36 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "5d1015c679c4ca4e34068e30c4c31f12b86f40a3",
+  "cost_usd": 0.6202446,
+  "findings": [
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 81,
+      "message": "ONNX Runtime/MLAS (Microsoft, MIT) is missing. engines/go/cue/model/mlas.go, cnn.go and kern.go reproduce MlasSgemmOperation, MlasConvPrepare, MlasGemmBatch and MlasPool1DKernel, and doc/spec/11-autocue.md §12 lists the MLAS sources read. If they count as following MLAS, as the listed parts do their projects, its copyright and permission notice must be kept, and the README now presents these files as solely DEADBA5E's.",
+      "severity": "advice"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 45,
+      "message": "The Eigen entry lists only eigen.go and gebp.go, but engines/go/beat/beatnet/model.go also follows Eigen: gemvColMajor (line 397) is commented as general_matrix_vector_product\u003cColMajor\u003e, and softmax follows its tiled executor. MPL-2.0 applies per file, so by omission model.go is declared plain MIT; list it or move those functions into eigen.go.",
+      "severity": "advice"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 1,
+      "message": "The FreeBSD/Sun msun log is not listed. doc/spec/14-fp.md describes fp.Logf as FreeBSD e_log.c, and log64 in fp/logf.go:44 uses its constants. Sun's license lets the code be used freely only if its notice is preserved, and neither this file nor any Go file carries that notice.",
+      "severity": "advice"
+    },
+    {
+      "file": "LICENSE",
+      "line": 3,
+      "message": "The root license also covers engines/ml, which doc/spec/18-backends.md says was grafted from csquared/DEADBEA7 with its history. Its Cargo.toml says MIT, but the folder has no LICENSE or copyright notice, so the code now appears under DEADBA5E's copyright alone. Unless csquared is covered by that name, add their copyright here or in THIRD_PARTY_NOTICES.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT LICENSE, a THIRD_PARTY_NOTICES file and a README pointer; no code changes. It is safe to run, but the notices omit several third-party sources the repo itself says it follows, so the README's \"MIT, except the parts listed\" claims too much.",
+  "tree": "cd9b25fb2aeddf94fb42e614cd17eadd03bdbf37",
+  "version": 1
+}
