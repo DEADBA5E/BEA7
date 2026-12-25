@@ -1,0 +1,42 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "aed2622d8334de3d07aa6b4cef610879ae2aff7b",
+  "cost_usd": 0.8939997,
+  "findings": [
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 109,
+      "message": "The msun entry lists only fp/logf.go, but engines/go/key/hann.go also ports fdlibm: cos64, kcos and ksin (lines 28-110) carry its rem_pio2, __kernel_cos and __kernel_sin constants and algorithm, and its comment and doc/spec/09-key.md name fdlibm. The Sun notice must be preserved, yet this file is presented as DEADBEA7's own MIT code. Add it to this section.",
+      "severity": "blocking"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 0,
+      "message": "ONNX Runtime/MLAS (MIT, Microsoft) is missing. engines/go/cue/model/mlas.go reimplements MlasSgemmOperation, MlasGemmBatch and MlasConv partitioning, tree.go follows TreeEnsembleCommon, and doc/spec/11-autocue.md §12 lists the upstream sources read. This is the same kind of derivation as the listed Eigen files, so Microsoft's copyright and permission notice should be included.",
+      "severity": "blocking"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 0,
+      "message": "libc++ (Apache-2.0 with LLVM exceptions) is missing. engines/go/cue/sort.go reproduces libc++ 15's std::sort helper by helper (sort3/4/5, insertionSortIncomplete, introsort), and its comment names that implementation. The README therefore offers it as MIT without the upstream license or attribution.",
+      "severity": "blocking"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 109,
+      "message": "log64 in fp/logf.go appears to come from Go's math/log.go rather than directly from e_log.c: it uses the same Frexp and Sqrt2/2 reduction, the names f1, ki, s2, s4 and hfsq, and the same return expression. If so, the Go Authors' BSD-3-Clause notice is also required; add it beside the Sun notice.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 61,
+      "message": "\"MIT, except the parts listed\" also covers fp/expf.go, log.go, log10.go, sincosf.go, trig.go and the generated log tables, which their comments say are transcribed or read from Apple's libsystem_m. Neither file mentions this, so users are told these parts are cleanly MIT. Disclose their origin in THIRD_PARTY_NOTICES and confirm they can be offered under MIT.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT license, a THIRD_PARTY_NOTICES file and a README pointer, with no code changes. The notices list is incomplete: several files that port third-party code are missing, so the README wrongly presents them as plain MIT.",
+  "tree": "9c6c4f77b1c16960ee5312bd0ccb07113e0807d1",
+  "version": 1
+}
