@@ -1,0 +1,11 @@
+{
+  "base": "804b8fc8ee9ad3d22977afbf6fa453dda9a83435",
+  "commit": "b2d18b45ed8370bb0d2f606d257566249821d722",
+  "cost_usd": 0.34450460000000005,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves to a CDB release that uses library version 2, and makes Analyze and Use return a read-only error for version 1 (DEADCA7) libraries before doing any work. I found no problems in this repository's code, but could not read the CDB module source, so CheckWritable's behavior and whether the CLI's earlier Sync step leaves such libraries untouched are unverified. I did not run tests.",
+  "tree": "3ab7d96cd5f3b0d69318e553fdafea11221df42d",
+  "version": 1
+}
