@@ -1,0 +1,24 @@
+{
+  "base": "828f8049f626a998174121f40437ddaa487628c0",
+  "commit": "833aafff0a43be3b5b2f3ad6d3293f632c378812",
+  "cost_usd": 0.8875814,
+  "findings": [
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 201,
+      "message": "The JUCE ISC grant has lost its first word: from memory of JUCE's file headers, it reads \"Permission To use, copy, modify, ...\". As written, the sentence has no subject, and ISC requires \"this permission notice\" to be reproduced. Restore \"Permission\", checking against the 7.0.12 header.",
+      "severity": "advice"
+    },
+    {
+      "file": "THIRD_PARTY_NOTICES",
+      "line": 192,
+      "message": "engines/go/cue/sort.go is described as a rewrite of libc++'s sort under Apache-2.0 WITH LLVM-exception, but the license is only linked. Apache-2.0 section 4(a) requires giving recipients a copy, and the LLVM exception waives that only for embedded object code, not this source distribution. Include the license text in the repository.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an MIT LICENSE, a THIRD_PARTY_NOTICES file and a README pointer; no code changes. It is safe to merge, but two of the third-party notices are incomplete.",
+  "tree": "28ba94ab088e555a374223cb8d0dc2f58aafd31a",
+  "version": 1
+}
