@@ -8,6 +8,15 @@ engines/go/audio/mpg123
 See LICENSE and AUTHORS.mpg123 in that folder.
 
 ===============================================================================
+Apple Lossless (ALAC) reference decoder (https://github.com/macosforge/alac), Apache-2.0
+engines/go/audio/alac
+===============================================================================
+
+Copyright (c) 2011 Apple Inc. All rights reserved. A Go port of the decoder in
+the codec directory (ALACDecoder.cpp, ag_dec.c, dp_dec.c, matrix_dec.c,
+ALACBitUtilities.c); each file says what changed. See LICENSE in that folder.
+
+===============================================================================
 DUCC0 (https://github.com/mreineck/ducc), BSD-3-Clause
 engines/go/beat/beatnet/fft.go, engines/go/beat/beatnet/data/ducc_roots.bin
 ===============================================================================

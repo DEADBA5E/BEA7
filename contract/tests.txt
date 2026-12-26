@@ -193,6 +193,42 @@ github.com/DEADBA5E/DEADBEA7/backend_test
     stages
     unimplemented
     unwritable-cache
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/alac
+  TestConfig
+    parse
+      alac-atom
+      bare
+      frma-atom
+    reject
+      8-bit
+      empty-frames
+      nine-channels
+      no-channels
+      short
+      version-1
+  TestDecode
+    corrupt
+      coupling
+      empty
+      header-only
+      too-long
+      truncated
+    escape
+      missing-channels
+      mono-16
+      stereo-24
+      three-channels-20
+    rice
+      mono-16
+      mono-20-partial
+      mono-24-shifted-partial
+      mono-32-shifted
+      stereo-16
+      stereo-16-mixed
+      stereo-20-mixed
+      stereo-24
+      stereo-24-shifted-mixed
+      stereo-32-shifted-mixed
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac
   TestDecode
     reject
@@ -203,6 +239,34 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac
       16-bit-stereo
       24-bit-stereo
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
+  TestALAC
+    afconvert [slow]
+      noise-24
+      noise-32
+      noise-32-mono
+      sweep-16
+      sweep-20
+      sweep-20-mono
+      sweep-24
+      sweep-32
+      sweep-32-mono
+    ffmpeg [slow]
+      identical-16
+      noise-16
+      noise-16-mono
+      noise-24
+      short-16
+      short-24-mono
+      silence-16
+      silence-24-mono
+      sweep-16
+      sweep-16-mono
+      sweep-24
+      sweep-24-mono
+      verbatim-16
+      verbatim-24
+    library
+      files
   TestASC
     core
       he-explicit
@@ -231,6 +295,8 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
     truncated
   TestParse
     frames
+      alac
+      alac-96k
       co64
       he-hierarchical
       he-implicit
@@ -238,7 +304,8 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a
       mdat-first
     reject
       8-bit
-      alac
+      alac-no-cookie
+      alac-six-channels
       six-channels
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/mp3
   TestDecode

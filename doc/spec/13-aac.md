@@ -35,7 +35,13 @@ tests the extension (`endsWithIgnoreCase`, not the content). The first reader wh
   returns a FileReadMp4 for both LC and HE-AAC files, moov-first and mdat-first alike. [E]
 * `FileReadMp4::decoderOpen` rejects non-AAC source formats (§3), so ALAC `.m4a` falls through to
   `FileReadAlac` (`Mp4AtomParser` + Apple's open-source `ALACDecoder`, 16/24-bit, scale 2^-31 at
-  +0x78). **Not implemented**: no ALAC files in the collection or on disk.
+  +0x78). Go: `engines/go/audio/alac`, a port of Apple's reference decoder (16, 20, 24 and 32-bit,
+  1 to 8 channels), behind `m4a.Parse` / `m4a.DecodeFile` when the first audio track has an `alac`
+  sample entry instead of `esds`. The reader side is **not traced** [A]: the rate is the magic
+  cookie's 32-bit `sampleRate`, the frames come from the same stts/stsz/stsc/stco tables as §2, the
+  length is the sum of the decoded packet lengths (= Σ stts for files that end in a partial frame),
+  1–2 channels only, `L = s[0]`, `R = s[ch-1]`, each sample left-justified to 32 bits and scaled by
+  2^-31. The integers equal FFmpeg's on every file tried (§10).
 * `.aac` (ADTS) → `FileReadAac` (`juce::AudioFormatManager` + `juce::CoreAudioFormat`).
   **Not implemented / not traced.**
 
@@ -351,10 +357,12 @@ rounded in double-double arithmetic (`dd.go`) instead of embedding tables.
 | grids / keys / PSSI vs ANLZ+DB, 12 collection (AudioToolbox) | 12/12, 12/12, 12/12 (4 grids under 48–95) |
 | same with FFmpeg, macOS and Linux | 12/12, 12/12, 12/12 |
 | FFmpeg vs AudioToolbox pipeline, 11 synthetic + 25 random on-disk m4a | grids 36/36, keys 34/36, PSSI 36/36 |
+| ALAC integers vs FFmpeg: 14 FFmpeg-encoded (16/24-bit, mono/stereo, silence, noise, sweep, verbatim, shorter than a frame), 9 afconvert-encoded (16/20/24/32-bit), 3 iTunes library tracks | 26/26 identical |
 
 ## 11. Open questions
 
-1. ALAC (`FileReadAlac`) and `.aac` ADTS (`FileReadAac`, JUCE CoreAudioFormat): not implemented.
+1. `.aac` ADTS (`FileReadAac`, JUCE CoreAudioFormat): not implemented. ALAC (`FileReadAlac`):
+   decoded, but its reader (length, channel handling, behavior on a bad packet) is not traced.
 2. AOT 5/29 (hierarchical-signalled) HE-AAC: the dfmt Apple reports for those was not checked. The
    FFmpeg path assumes the core rate.
 3. Rates the SRC cannot initialise (not multiples of 50, e.g. 11025 / 22050 m4a timescale 11025):
