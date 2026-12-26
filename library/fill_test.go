@@ -3,7 +3,10 @@ package library
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -21,6 +24,7 @@ import (
 	"github.com/mewkiz/flac/meta"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/DEADBA5E/DEADBEA7/anlz"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/pipeline"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/waveform"
 )
@@ -141,6 +145,42 @@ func TestFill(t *testing.T) {
 		}
 		if tr := after.Tracks[slices.IndexFunc(after.Tracks, func(tr cdb.Track) bool { return tr.Uuid == a.Uuid })]; tr.Bpm100 == nil || *tr.Bpm100 != 12600 {
 			t.Errorf("track tempo %v, want the analysis's where it had none", tr.Bpm100)
+		}
+	})
+	t.Run("anlz-tags", func(t *testing.T) {
+		if _, err := db.ExecContext(ctx, "DELETE FROM waveforms WHERE analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?) AND kind='PWV6'", a.Uuid); err != nil {
+			t.Fatal(err)
+		}
+		file := func(t *testing.T) cdb.AnalysisFile {
+			t.Helper()
+			lib, err := cdb.Load(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(lib.AnalysisFiles, func(f cdb.AnalysisFile) bool { return f.Kind == "2EX" })
+			if i < 0 {
+				t.Fatal("no 2EX file")
+			}
+			return lib.AnalysisFiles[i]
+		}
+		was := file(t)
+		full, more := result(), partial()
+		full.Tags.PQTZ, full.Tags.PWV6, full.Tags.PWVC = []byte{1}, more.Tags.PWV6, more.Tags.PWVC
+		full.Tags.PWV7 = append([]byte(nil), full.Tags.PWV7...)
+		full.Tags.PWV7[len(full.Tags.PWV7)-1] = 9
+		fillOne(t, db, a.Uuid, full, Source{Provider: Provider, Version: "2"})
+		got := file(t)
+		old, err := anlz.Parse(was.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := anlz.Parse(got.Data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(got.Data)
+		if !bytes.Equal(f.Tags["PWV6"], full.Tags.PWV6) || !bytes.Equal(f.Tags["PWVC"], full.Tags.PWVC) || !bytes.Equal(f.Tags["PWV7"], old.Tags["PWV7"]) || *got.Sha256 != hex.EncodeToString(sum[:]) {
+			t.Errorf("2EX tags %v: want PWV6 and PWVC added, the PWV7 it had kept, and its checksum updated", slices.Sorted(maps.Keys(f.Tags)))
 		}
 	})
 	t.Run("other-tracks", func(t *testing.T) {

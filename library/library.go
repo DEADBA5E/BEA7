@@ -323,12 +323,12 @@ func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	return errors.Wrap(tx.Commit(), "library")
 }
 
-// ! fill adds to the provider's analysis of the file as it is now only the values and rows it lacks, or
-// ! saves a new one when there is none. It never replaces or deselects an analysis of the file as it
-// ! is now: the one it fills or adds becomes the track's current analysis only when the track has none
-// ! of it, and gives the track a tempo and key only where it has none. The provider's own analyses of
-// ! what the file was before it changed are dropped, as save drops them. Completing an analysis made
-// ! without beats takes the version of the run that found them.
+// ! fill adds to the provider's analysis of the file as it is now only the values, rows and ANLZ tags
+// ! it lacks, or saves a new one when there is none. It never replaces or deselects an analysis of the
+// ! file as it is now: the one it fills or adds becomes the track's current analysis only when the
+// ! track has none of it, and gives the track a tempo and key only where it has none. The provider's
+// ! own analyses of what the file was before it changed are dropped, as save drops them. Completing an
+// ! analysis made without beats takes the version of the run that found them.
 func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -406,14 +406,27 @@ func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, s
 			add.Phrases = append(add.Phrases, p)
 		}
 	}
-	files, err := kinds(ctx, tx, "analysis_files", target)
+	files, err := analysisFiles(ctx, tx, target)
 	if err != nil {
 		return err
 	}
 	for _, f := range lib.AnalysisFiles {
-		if !files[f.Kind] {
+		old, ok := files[f.Kind]
+		if !ok {
 			f.AnalysisUuid = target
 			add.AnalysisFiles = append(add.AnalysisFiles, f)
+			continue
+		}
+		data, err := extend(f.Kind, old, f.Data)
+		if err != nil {
+			return err
+		}
+		if data == nil {
+			continue
+		}
+		sum := sha256.Sum256(data)
+		if _, err := tx.ExecContext(ctx, "UPDATE analysis_files SET data=?, sha256=? WHERE analysis_uuid=? AND kind=?", data, hex.EncodeToString(sum[:]), target, f.Kind); err != nil {
+			return err
 		}
 	}
 	have, err := kinds(ctx, tx, "waveforms", target)
@@ -432,6 +445,47 @@ func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, s
 		}
 	}
 	return cdb.SaveTx(ctx, tx, add)
+}
+
+func analysisFiles(ctx context.Context, tx *sql.Tx, analysis string) (map[string][]byte, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT kind, data FROM analysis_files WHERE analysis_uuid=?", analysis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var kind string
+		var data []byte
+		if err := rows.Scan(&kind, &data); err != nil {
+			return nil, err
+		}
+		out[kind] = data
+	}
+	return out, rows.Err()
+}
+
+// ! extend adds to an ANLZ file the tags it lacks from another of the same kind, keeping the ones it has;
+// ! it is nil when there are none to add.
+func extend(kind string, old, add []byte) ([]byte, error) {
+	have, err := anlz.Parse(old)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	more, err := anlz.Parse(add)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	tags := maps.Clone(have.Tags)
+	for name, t := range more.Tags {
+		if _, ok := tags[name]; !ok {
+			tags[name] = t
+		}
+	}
+	if len(tags) == len(have.Tags) {
+		return nil, nil
+	}
+	return anlz.Files(tags)[kind], nil
 }
 
 func kinds(ctx context.Context, tx *sql.Tx, table, analysis string) (map[string]bool, error) {
