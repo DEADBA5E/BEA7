@@ -1,0 +1,42 @@
+{
+  "base": "5d099843108785daef3099baf1704802d71c9310",
+  "commit": "898b58ec46ac79d3d45e10dd778d2ae6bc0f4f20",
+  "cost_usd": 1.141049,
+  "findings": [
+    {
+      "file": "library/library.go",
+      "line": 624,
+      "message": "Without weights or with -without-beats, ToCDB drops all ANLZ files, so complete() has nothing to extend with. If an analysis has a beat grid and ANLZ files but lacks a waveform, the run adds only the library row. Missing then counts the track as complete, so no later -fill repairs the ANLZ file and device exports lack that waveform for good, the bug this commit says it fixes. Extend existing files with the new waveform tags in this mode too, and test it; anlz-tags covers only a run with beats.",
+      "severity": "blocking"
+    },
+    {
+      "file": "library/library.go",
+      "line": 358,
+      "message": "After a file changes, fill makes the new analysis current but coalesces tracks.bpm_100 and key, so the track keeps the tempo and key of the old audio, whereas save() overwrites them through use(). Unless folder.Sync clears them (its source was not readable here), the track row disagrees with its current analysis, contrary to commit 0f5e32b. Overwrite them when a stale selected analysis is replaced, and assert it in TestFillFile, which runs only without beats.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/sysmem/linux.go",
+      "line": 18,
+      "message": "A cgroup at its limit with no inactive file cache gives free = 0, which Available documents as unknown. memoryBudget then returns 0, so limitsFor, the track budget and the Go memory limit all treat memory as unlimited exactly when none is left. Report known-but-exhausted memory separately, or as at least 1 byte, and add a fixture for it.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/analyze.go",
+      "line": 88,
+      "message": "The -json path gets only l.jobs, not l.memory, and calls analyze.File directly. Several long mixes can therefore still run at once and exhaust memory, though the help says fewer long mixes run, and a decoder panic on one file still ends the whole -json run. Share the budget and the crash recovery with this path.",
+      "severity": "advice"
+    },
+    {
+      "file": "library/library.go",
+      "line": 116,
+      "message": "Missing requires all seven waveforms from one analysis, but the ml engine does not implement waveforms (backend/ml/ml.go:196). In a library with no other complete analysis, \"analyze -fill -engine ml\" re-analyzes every track on each run and adds nothing. Also skip tracks where the chosen engine's fresh analysis already has everything that engine can produce.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds analyze -fill, a weightless loudness and waveform mode, memory-aware concurrency and per-track crash recovery. The main paths look sound, but filling without beats still leaves ANLZ files permanently without the waveforms it adds to the library. Not run; the CDB module's source was not readable here.",
+  "tree": "d0d03648e2d7ea25d62a66d01b8b0b96adcfe9b4",
+  "version": 1
+}
