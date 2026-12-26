@@ -1,0 +1,36 @@
+{
+  "base": "c74d013f0c77b2a8c40917ad381d9b9a474672fc",
+  "commit": "7e97f4c6233ad0ecc99861563baf12ec96b7c242",
+  "cost_usd": 0.9615252,
+  "findings": [
+    {
+      "file": "library/library.go",
+      "line": 358,
+      "message": "After a file changes, fill drops the stale analysis and selects the new one, but this coalesce keeps the tracks row's existing bpm_100 and key, which came from the old file's analysis. The track then shows the old tempo and key beside the new grid, though the commit says -fill fixes that; save's use() overwrites them. I could not check whether folder.Sync clears them. TestFillFile runs only with NoBeats, so it never covers this.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/cli/analyze.go",
+      "line": 214,
+      "message": "The -json path calls analyze.File directly, so a panic in decoding, beats, phrase or cues still kills the whole run and loses the remaining tracks' results. Per-track recovery exists only in library.analyzeTrackSafely.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/cli/analyze.go",
+      "line": 88,
+      "message": "With -json only l.jobs is passed on and l.memory is dropped, so several long mixes can be analyzed at once and exhaust memory. The help text says fewer long mixes run at once, without excepting -json.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/sysmem/linux.go",
+      "line": 19,
+      "message": "A cgroup with no memory left returns free = 0 with ok = true, but Available documents 0 as unknown and limitsFor and newBudget treat it as no limit. A full container would therefore run cores/3 tracks with no memory budget, when it should run one. Distinguish exhausted from unknown, for example by returning at least a small nonzero value, and add a fixture for it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds analyze -fill, analysis without model weights, per-track crash recovery and a memory-based job budget. It is mostly sound, but filling a changed file appears to leave the old file's tempo and key on the track, and the -json path gets neither the memory budget nor crash recovery.",
+  "tree": "6b6589b8e4096edfc3e7cdd364ea931e3d894112",
+  "version": 1
+}
