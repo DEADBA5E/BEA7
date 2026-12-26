@@ -15,10 +15,12 @@ import (
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/cockroachdb/errors"
+	"golang.org/x/sync/semaphore"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/anlz"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/phrase"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/pipeline"
 )
 
 const (
@@ -28,8 +30,10 @@ const (
 
 type Options struct {
 	Analyze analyze.Options
+	Fill    bool
 	Force   bool
 	Jobs    int
+	Memory  int64
 	Scopes  []string
 }
 
@@ -61,8 +65,20 @@ func NewSource(ctx context.Context, engine analyze.Backend) (Source, error) {
 }
 
 type Track struct {
-	Path string
-	UUID string
+	Path    string
+	Seconds int64
+	UUID    string
+}
+
+const typicalSeconds = 5 * 60
+
+// ! TrackMemory is about the most memory analyzing a track of that length takes, in bytes: decoding and
+// ! the full-length buffers grow with it, about 80 MB a minute. Unknown lengths count as five minutes.
+func TrackMemory(seconds int64) int64 {
+	if seconds <= 0 {
+		seconds = typicalSeconds
+	}
+	return 32<<20 + seconds*(80<<20)/60
 }
 
 type Outcome struct {
@@ -86,13 +102,23 @@ func Tracks(ctx context.Context, db cdb.DBTX, scopes []string) ([]Track, error) 
 	return list(ctx, db, scopes, "")
 }
 
-// ! Pending lists the tracks a provider hasn't analyzed since their file last changed.
+// ! Pending lists the tracks a provider hasn't analyzed since their file last changed. An analysis
+// ! without a beat grid was made without the model weights and doesn't count.
 func Pending(ctx context.Context, db cdb.DBTX, provider string, scopes []string) ([]Track, error) {
-	return list(ctx, db, scopes, ` AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL AND a.analyzed_at>=coalesce(`+observed+`, ''))`, provider)
+	return list(ctx, db, scopes, ` AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND a.provider=? AND a.version IS NOT NULL AND a.analyzed_at>=coalesce(`+observed+`, '')
+		AND EXISTS (SELECT 1 FROM beats b WHERE b.analysis_uuid=a.uuid))`, provider)
+}
+
+// ! Missing lists the tracks that lack an analysis, by anyone, of the file as it is now with all the
+// ! waveforms a CDJ shows and, when beats is set, a beat grid.
+func Missing(ctx context.Context, db cdb.DBTX, beats bool, scopes []string) ([]Track, error) {
+	return list(ctx, db, scopes, ` AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.track_uuid=t.uuid AND `+fresh+`
+		AND (SELECT count(DISTINCT w.kind) FROM waveforms w WHERE w.analysis_uuid=a.uuid AND w.kind IN (`+waveKinds+`))=?
+		AND (NOT ? OR EXISTS (SELECT 1 FROM beats b WHERE b.analysis_uuid=a.uuid)))`, len(waves), beats)
 }
 
 func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args ...any) ([]Track, error) {
-	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
+	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path, coalesce(duration, 0) FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
 	if err != nil {
 		return nil, errors.Wrap(err, "library")
 	}
@@ -100,7 +126,7 @@ func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args 
 	var out []Track
 	for rows.Next() {
 		var t Track
-		if err := rows.Scan(&t.UUID, &t.Path); err != nil {
+		if err := rows.Scan(&t.UUID, &t.Path, &t.Seconds); err != nil {
 			return nil, errors.Wrap(err, "library")
 		}
 		out = append(out, t)
@@ -146,9 +172,17 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	if err != nil {
 		return err
 	}
-	tracks, err := Pending(ctx, db, src.Provider, o.Scopes)
-	if o.Force {
+	if o.Analyze.NoBeats {
+		src.Version = pipeline.ModuleVersion() + " without beats"
+	}
+	var tracks []Track
+	switch {
+	case o.Fill:
+		tracks, err = Missing(ctx, db, !o.Analyze.NoBeats, o.Scopes)
+	case o.Force:
 		tracks, err = Tracks(ctx, db, o.Scopes)
+	default:
+		tracks, err = Pending(ctx, db, src.Provider, o.Scopes)
 	}
 	if err != nil {
 		return err
@@ -156,10 +190,13 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	queue := make(chan Track)
+	budget := newBudget(o.Memory)
 	for range max(o.Jobs, 1) {
 		wg.Go(func() {
 			for t := range queue {
-				err := analyzeTrack(ctx, db, &mu, root, t, src, o)
+				err := budget.run(ctx, TrackMemory(t.Seconds), func() error {
+					return analyzeTrackSafely(ctx, db, &mu, root, t, src, o)
+				})
 				if ctx.Err() != nil && err != nil {
 					continue
 				}
@@ -182,13 +219,58 @@ feed:
 	return ctx.Err()
 }
 
+var analyzeFile = analyze.File
+
+// ! budget lets tracks run together only while their memory fits, so that a few long mixes don't run
+// ! at once; a track that needs more than all of it runs alone.
+type budget struct {
+	limit int64
+	sem   *semaphore.Weighted
+}
+
+func newBudget(limit int64) budget {
+	if limit <= 0 {
+		return budget{}
+	}
+	return budget{limit, semaphore.NewWeighted(limit)}
+}
+
+func (b budget) run(ctx context.Context, need int64, f func() error) error {
+	if b.sem == nil {
+		return f()
+	}
+	need = min(need, b.limit)
+	if err := b.sem.Acquire(ctx, need); err != nil {
+		return err
+	}
+	defer b.sem.Release(need)
+	return f()
+}
+
+// ! ErrCrash marks a track whose analysis panicked; the run goes on with the other tracks.
+var ErrCrash = pipeline.ErrCrash
+
+func analyzeTrackSafely(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) (err error) {
+	file := filepath.Join(root, filepath.FromSlash(t.Path))
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Mark(errors.Newf("library: crash analyzing %s: %v", file, r), ErrCrash)
+		}
+	}()
+	err = analyzeTrack(ctx, db, mu, root, t, src, o)
+	if errors.Is(err, ErrCrash) {
+		return errors.Wrapf(err, "library: crash analyzing %s", file)
+	}
+	return err
+}
+
 func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) error {
 	rel := filepath.FromSlash(t.Path)
 	if !filepath.IsLocal(rel) {
 		return errors.Newf("library: path %q leaves the content root", t.Path)
 	}
 	started := cdb.Now()
-	r, err := analyze.File(ctx, filepath.Join(root, rel), o.Analyze)
+	r, err := analyzeFile(ctx, filepath.Join(root, rel), o.Analyze)
 	if err != nil {
 		return err
 	}
@@ -200,6 +282,9 @@ func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, 
 	lib.Analyses[0].AnalyzedAt = &started
 	mu.Lock()
 	defer mu.Unlock()
+	if o.Fill {
+		return fill(ctx, db, lib, src)
+	}
 	return save(ctx, db, lib, src)
 }
 
@@ -236,6 +321,188 @@ func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 		}
 	}
 	return errors.Wrap(tx.Commit(), "library")
+}
+
+// ! fill adds to the provider's analysis of the file as it is now only the values, rows and ANLZ tags
+// ! it lacks, or saves a new one when there is none. It never replaces or deselects an analysis of the
+// ! file as it is now: the one it fills or adds becomes the track's current analysis only when the
+// ! track has none of it, and gives the track a tempo and key only where it has none. The provider's
+// ! own analyses of what the file was before it changed are dropped, as save drops them. Completing an
+// ! analysis made without beats takes the version of the run that found them.
+func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	defer tx.Rollback()
+	a := lib.Analyses[0]
+	var target string
+	err = tx.QueryRowContext(ctx, `SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=? AND a.provider=? AND a.version IS NOT NULL AND `+fresh+`
+		ORDER BY a.analyzed_at DESC, a.uuid DESC LIMIT 1`, a.TrackUuid, src.Provider).Scan(&target)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		target = a.Uuid
+		err = cdb.SaveTx(ctx, tx, lib)
+	case err == nil:
+		err = complete(ctx, tx, target, lib, src)
+	}
+	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	if err := removeStale(ctx, tx, a.TrackUuid, src.Provider); err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND selected=1 AND uuid IN (SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=?1 AND NOT ` + fresh + `)`,
+		`UPDATE analyses SET selected=1 WHERE uuid=?2 AND NOT EXISTS (SELECT 1 FROM analyses WHERE track_uuid=?1 AND selected=1)`,
+		`UPDATE tracks SET bpm_100=coalesce(tracks.bpm_100, a.bpm_100), "key"=coalesce(tracks."key", a."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2 AND a.selected=1`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, a.TrackUuid, target); err != nil {
+			return errors.Wrap(err, "library")
+		}
+	}
+	return errors.Wrap(tx.Commit(), "library")
+}
+
+func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, src Source) error {
+	a := lib.Analyses[0]
+	if _, err := tx.ExecContext(ctx, `UPDATE analyses SET bpm_100=coalesce(bpm_100, ?), "key"=coalesce("key", ?), gain=coalesce(gain, ?), lufs=coalesce(lufs, ?),
+		peak=coalesce(peak, ?), phrase_end_beat=coalesce(phrase_end_beat, ?) WHERE uuid=?`, a.Bpm100, a.Key, a.Gain, a.Lufs, a.Peak, a.PhraseEndBeat, target); err != nil {
+		return err
+	}
+	has := func(table string) (bool, error) {
+		var ok bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+" WHERE analysis_uuid=?)", target).Scan(&ok)
+		return ok, err
+	}
+	var add cdb.Library
+	beats, err := has("beats")
+	if err != nil {
+		return err
+	}
+	if !beats && len(lib.BeatGrids) > 0 {
+		add.BeatGrids = []cdb.BeatGrid{{AnalysisUuid: target, BeatsJson: lib.BeatGrids[0].BeatsJson}}
+		if _, err := tx.ExecContext(ctx, "UPDATE analyses SET version=? WHERE uuid=?", src.Version, target); err != nil {
+			return err
+		}
+	}
+	cues, err := has("cues")
+	if err != nil {
+		return err
+	}
+	for _, c := range lib.Cues {
+		if !cues {
+			c.AnalysisUuid = target
+			add.Cues = append(add.Cues, c)
+		}
+	}
+	phrases, err := has("phrases")
+	if err != nil {
+		return err
+	}
+	for _, p := range lib.Phrases {
+		if !phrases {
+			p.AnalysisUuid = target
+			add.Phrases = append(add.Phrases, p)
+		}
+	}
+	files, err := analysisFiles(ctx, tx, target)
+	if err != nil {
+		return err
+	}
+	for _, f := range lib.AnalysisFiles {
+		old, ok := files[f.Kind]
+		if !ok {
+			f.AnalysisUuid = target
+			add.AnalysisFiles = append(add.AnalysisFiles, f)
+			continue
+		}
+		data, err := extend(f.Kind, old, f.Data)
+		if err != nil {
+			return err
+		}
+		if data == nil {
+			continue
+		}
+		sum := sha256.Sum256(data)
+		if _, err := tx.ExecContext(ctx, "UPDATE analysis_files SET data=?, sha256=? WHERE analysis_uuid=? AND kind=?", data, hex.EncodeToString(sum[:]), target, f.Kind); err != nil {
+			return err
+		}
+	}
+	have, err := kinds(ctx, tx, "waveforms", target)
+	if err != nil {
+		return err
+	}
+	var next int64
+	if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(waveform_id)+1, 0) FROM waveforms WHERE analysis_uuid=?", target).Scan(&next); err != nil {
+		return err
+	}
+	for _, w := range lib.Waveforms {
+		if !have[*w.Kind] {
+			w.AnalysisUuid, w.WaveformID = target, next
+			add.Waveforms = append(add.Waveforms, w)
+			next++
+		}
+	}
+	return cdb.SaveTx(ctx, tx, add)
+}
+
+func analysisFiles(ctx context.Context, tx *sql.Tx, analysis string) (map[string][]byte, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT kind, data FROM analysis_files WHERE analysis_uuid=?", analysis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var kind string
+		var data []byte
+		if err := rows.Scan(&kind, &data); err != nil {
+			return nil, err
+		}
+		out[kind] = data
+	}
+	return out, rows.Err()
+}
+
+// ! extend adds to an ANLZ file the tags it lacks from another of the same kind, keeping the ones it has;
+// ! it is nil when there are none to add.
+func extend(kind string, old, add []byte) ([]byte, error) {
+	have, err := anlz.Parse(old)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	more, err := anlz.Parse(add)
+	if err != nil {
+		return nil, errors.Wrap(err, "library")
+	}
+	tags := maps.Clone(have.Tags)
+	for name, t := range more.Tags {
+		if _, ok := tags[name]; !ok {
+			tags[name] = t
+		}
+	}
+	if len(tags) == len(have.Tags) {
+		return nil, nil
+	}
+	return anlz.Files(tags)[kind], nil
+}
+
+func kinds(ctx context.Context, tx *sql.Tx, table, analysis string) (map[string]bool, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT kind FROM "+table+" WHERE analysis_uuid=? AND kind IS NOT NULL", analysis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		out[k] = true
+	}
+	return out, rows.Err()
 }
 
 // ! Use makes a provider's analysis of the file as it is now the current one, which gives the track its tempo and key and is
@@ -288,14 +555,24 @@ func use(ctx context.Context, tx *sql.Tx, track, analysis string) error {
 
 // ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
 func remove(ctx context.Context, tx *sql.Tx, track, provider string) error {
-	const where = " WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
-	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN (SELECT uuid FROM analyses"+where+")", track, provider); err != nil {
+	return drop(ctx, tx, "SELECT uuid FROM analyses WHERE track_uuid=?1 AND provider=?2 AND version IS NOT NULL", track, provider)
+}
+
+func removeStale(ctx context.Context, tx *sql.Tx, track, provider string) error {
+	return drop(ctx, tx, "SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=?1 AND a.provider=?2 AND NOT "+fresh, track, provider)
+}
+
+func drop(ctx context.Context, tx *sql.Tx, analyses string, args ...any) error {
+	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms", "analyses"} {
+		column := "analysis_uuid"
+		if table == "analyses" {
+			column = "uuid"
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+column+" IN ("+analyses+")", args...); err != nil {
 			return errors.Wrap(err, "library")
 		}
 	}
-	_, err := tx.ExecContext(ctx, "DELETE FROM analyses"+where, track, provider)
-	return errors.Wrap(err, "library")
+	return nil
 }
 
 func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error) {
@@ -324,7 +601,10 @@ func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error)
 	if err != nil {
 		return cdb.Library{}, errors.Wrap(err, "library")
 	}
-	lib.BeatGrids = []cdb.BeatGrid{{AnalysisUuid: a.Uuid, BeatsJson: grid}}
+	full := len(r.Beats) > 0 || r.Tags.PQTZ != nil
+	if full {
+		lib.BeatGrids = []cdb.BeatGrid{{AnalysisUuid: a.Uuid, BeatsJson: grid}}
+	}
 	for i, c := range r.Cues {
 		lib.Cues = append(lib.Cues, cdb.Cue{AnalysisUuid: a.Uuid, CueIndex: int64(i), HotCue: new(int64(c.Kind)), Kind: new("hot_cue"), Source: &src.Provider, TimeMs: new(int64(c.InMsec))})
 	}
@@ -341,6 +621,9 @@ func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error)
 		return cdb.Library{}, err
 	}
 	files := anlz.Files(tags)
+	if !full {
+		files = nil
+	}
 	for _, ext := range slices.Sorted(maps.Keys(files)) {
 		sum := sha256.Sum256(files[ext])
 		lib.AnalysisFiles = append(lib.AnalysisFiles, cdb.AnalysisFile{
@@ -381,16 +664,26 @@ func kindName(mood, kind int) string {
 	return names[kind-1]
 }
 
+var waves = []struct {
+	entry int
+	name  string
+	rate  int64
+}{
+	{entry: 1, name: "PWAV"}, {entry: 1, name: "PWV2"}, {entry: 1, name: "PWV3", rate: 150}, {entry: 6, name: "PWV4"},
+	{entry: 2, name: "PWV5", rate: 150}, {entry: 3, name: "PWV6"}, {entry: 3, name: "PWV7", rate: 150},
+}
+
+var waveKinds = func() string {
+	names := make([]string, len(waves))
+	for i, w := range waves {
+		names[i] = "'" + w.name + "'"
+	}
+	return strings.Join(names, ",")
+}()
+
 func waveforms(analysis, provider string, tags map[string][]byte) ([]cdb.Waveform, error) {
 	var out []cdb.Waveform
-	for _, w := range []struct {
-		entry int
-		name  string
-		rate  int64
-	}{
-		{entry: 1, name: "PWAV"}, {entry: 1, name: "PWV2"}, {entry: 1, name: "PWV3", rate: 150}, {entry: 6, name: "PWV4"},
-		{entry: 2, name: "PWV5", rate: 150}, {entry: 3, name: "PWV6"}, {entry: 3, name: "PWV7", rate: 150},
-	} {
+	for _, w := range waves {
 		t := tags[w.name]
 		if len(t) == 0 {
 			continue

@@ -258,6 +258,11 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/mp3
       empty
       layer-reserved
       zeros
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/mpg123
+  TestIStereo
+    lsf positions
+      row 0 reads on into row 1
+      row 1 reads zeros past it
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/mpg123_test
   TestDecode
     streams
@@ -1483,6 +1488,8 @@ github.com/DEADBA5E/DEADBEA7/engines/go/pipeline
       kept
       released
     released-bound
+  TestStageCrash
+    stages
   TestVersion
     module
       absent
@@ -1940,6 +1947,10 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
     use-file
     use-imported
     use-missing
+  TestLimits
+    go-memory-limit
+    jobs
+    usage
   TestNotes
     differences
       drifting
@@ -1960,6 +1971,11 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
       none
       unknown-command
       unknown-flag
+  TestWithoutBeats
+    again
+    force
+    no-weights
+    usage
 github.com/DEADBA5E/DEADBEA7/internal/golden
   TestWired
     mask
@@ -1990,6 +2006,11 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
     rows
       newest-generation
       no-cues
+github.com/DEADBA5E/DEADBEA7/internal/sysmem
+  TestAvailable
+    plausible
+  TestLinuxAvailable
+    fixtures
 github.com/DEADBA5E/DEADBEA7/library
   TestAnalyze
     cancelled
@@ -2002,10 +2023,28 @@ github.com/DEADBA5E/DEADBEA7/library
     forced
     interrupted
     up-to-date
+  TestAnalyzeCrash
+    panic
+  TestAnalyzeWithoutBeats
+    again
+    killed
+    resumed
+  TestBudget
+    canceled
+    together
   TestCompare
     changed-file
     copies
     same-tempo-other-beats
+  TestFill
+    anlz-tags
+    completed
+    missing-waveform
+    other-tracks
+    second-run
+    without-beats
+  TestFillFile
+    replaced
   TestPending
     changed-file
     missing-file
