@@ -21,11 +21,7 @@ import (
 	"github.com/DEADBA5E/DEADBEA7/library"
 )
 
-const jobCores = 3
-
 var weights = analyze.Weights
-
-func jobs() int { return max(1, runtime.NumCPU()/jobCores) }
 
 func (a app) analyze() cli.Command {
 	fl := cli.NewFlags("analyze")
@@ -36,6 +32,7 @@ func (a app) analyze() cli.Command {
 	force := fl.Bool("force", false, "analyze again, even if nothing changed")
 	asJSON := fl.Bool("json", false, "analyze and print each result as JSON instead of saving it")
 	noBeats := fl.Bool("without-beats", false, "only measure loudness and draw waveforms, as without the weights")
+	jobs := fl.Int("jobs", 0, "N|tracks to analyze at once; default $"+EnvJobs+", or as many as the cores and free memory allow")
 	return cli.Command{
 		About: `Analyze the tracks that are new or changed since the last run and save the results.
 Stop at any time; the next run continues.
@@ -53,7 +50,11 @@ With -fill, a track is analyzed only when no analysis of its file has all the wa
 and a beat grid, and the run adds only the values and rows its engine's analysis lacks.
 The beat grid, key, phrases and cues need rekordbox's model weights. Without them, or with
 -without-beats, the go engine only measures loudness and draws waveforms, and the run fills
-as with -fill; a later run with the weights adds the rest.`,
+as with -fill; a later run with the weights adds the rest.
+
+Several tracks are analyzed at once, as many as the cores and half the free memory allow,
+and fewer long mixes, which take more memory. -jobs or $DEADBEA7_JOBS sets how many, and
+GOMEMLIMIT how much memory to use.`,
 		Args:  "[SRC...]",
 		Flags: fl,
 		Run: func(ctx context.Context, args []string) error {
@@ -70,6 +71,11 @@ as with -fill; a later run with the weights adds the rest.`,
 				fmt.Fprintln(a.err, "deadbea7: no rekordbox model weights (see RB_ASSETS): the go engine skips beats, key, phrases and cues")
 				*noBeats = true
 			}
+			l, err := limitsFor(*jobs, os.Getenv(EnvJobs), runtime.NumCPU(), memoryBudget())
+			if err != nil {
+				return err
+			}
+			l.apply()
 			o := analyze.Options{BPMRange: int(*rng)}
 			if *asJSON {
 				if len(engines) > 1 {
@@ -79,9 +85,9 @@ as with -fill; a later run with the weights adds the rest.`,
 					return err
 				}
 				o.Backend, o.NoBeats = engines[0], *noBeats && engines[0] == analyze.Go
-				return a.print(ctx, args, o)
+				return a.print(ctx, args, o, l.jobs)
 			}
-			return a.save(ctx, args, engines, library.Options{Analyze: o, Fill: *fill, Force: *force, Jobs: jobs()}, *noBeats)
+			return a.save(ctx, args, engines, library.Options{Analyze: o, Fill: *fill, Force: *force, Jobs: l.jobs, Memory: l.memory}, *noBeats)
 		},
 		Summary: "Analyze what is new or changed",
 	}
@@ -156,14 +162,14 @@ func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList
 	return failed, nil
 }
 
-func (a app) print(ctx context.Context, args []string, o analyze.Options) error {
+func (a app) print(ctx context.Context, args []string, o analyze.Options, jobs int) error {
 	files, err := audioFiles(ctx, args)
 	if err != nil {
 		return err
 	}
 	enc := json.NewEncoder(a.out)
 	var failed int
-	results := analyzeAll(ctx, files, o)
+	results := analyzeAll(ctx, files, o, jobs)
 	for i, path := range files {
 		res := <-results[i]
 		if ctx.Err() != nil {
@@ -189,12 +195,12 @@ type analysis struct {
 	r   *analyze.Result
 }
 
-func analyzeAll(ctx context.Context, paths []string, o analyze.Options) []chan analysis {
+func analyzeAll(ctx context.Context, paths []string, o analyze.Options, jobs int) []chan analysis {
 	results := make([]chan analysis, len(paths))
 	for i := range results {
 		results[i] = make(chan analysis, 1)
 	}
-	sem := make(chan struct{}, jobs())
+	sem := make(chan struct{}, jobs)
 	go func() {
 		for i, path := range paths {
 			select {

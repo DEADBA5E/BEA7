@@ -15,6 +15,7 @@ import (
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/cockroachdb/errors"
+	"golang.org/x/sync/semaphore"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/anlz"
@@ -32,6 +33,7 @@ type Options struct {
 	Fill    bool
 	Force   bool
 	Jobs    int
+	Memory  int64
 	Scopes  []string
 }
 
@@ -63,8 +65,20 @@ func NewSource(ctx context.Context, engine analyze.Backend) (Source, error) {
 }
 
 type Track struct {
-	Path string
-	UUID string
+	Path    string
+	Seconds int64
+	UUID    string
+}
+
+const typicalSeconds = 5 * 60
+
+// ! TrackMemory is about the most memory analyzing a track of that length takes, in bytes: decoding and
+// ! the full-length buffers grow with it, about 80 MB a minute. Unknown lengths count as five minutes.
+func TrackMemory(seconds int64) int64 {
+	if seconds <= 0 {
+		seconds = typicalSeconds
+	}
+	return 32<<20 + seconds*(80<<20)/60
 }
 
 type Outcome struct {
@@ -104,7 +118,7 @@ func Missing(ctx context.Context, db cdb.DBTX, beats bool, scopes []string) ([]T
 }
 
 func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args ...any) ([]Track, error) {
-	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
+	rows, err := db.QueryContext(ctx, "SELECT uuid, file_path, coalesce(duration, 0) FROM tracks t WHERE file_path IS NOT NULL AND NOT "+gone+where+" ORDER BY file_path", args...)
 	if err != nil {
 		return nil, errors.Wrap(err, "library")
 	}
@@ -112,7 +126,7 @@ func list(ctx context.Context, db cdb.DBTX, scopes []string, where string, args 
 	var out []Track
 	for rows.Next() {
 		var t Track
-		if err := rows.Scan(&t.UUID, &t.Path); err != nil {
+		if err := rows.Scan(&t.UUID, &t.Path, &t.Seconds); err != nil {
 			return nil, errors.Wrap(err, "library")
 		}
 		out = append(out, t)
@@ -176,10 +190,13 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	queue := make(chan Track)
+	budget := newBudget(o.Memory)
 	for range max(o.Jobs, 1) {
 		wg.Go(func() {
 			for t := range queue {
-				err := analyzeTrackSafely(ctx, db, &mu, root, t, src, o)
+				err := budget.run(ctx, TrackMemory(t.Seconds), func() error {
+					return analyzeTrackSafely(ctx, db, &mu, root, t, src, o)
+				})
 				if ctx.Err() != nil && err != nil {
 					continue
 				}
@@ -203,6 +220,32 @@ feed:
 }
 
 var analyzeFile = analyze.File
+
+// ! budget lets tracks run together only while their memory fits, so that a few long mixes don't run
+// ! at once; a track that needs more than all of it runs alone.
+type budget struct {
+	limit int64
+	sem   *semaphore.Weighted
+}
+
+func newBudget(limit int64) budget {
+	if limit <= 0 {
+		return budget{}
+	}
+	return budget{limit, semaphore.NewWeighted(limit)}
+}
+
+func (b budget) run(ctx context.Context, need int64, f func() error) error {
+	if b.sem == nil {
+		return f()
+	}
+	need = min(need, b.limit)
+	if err := b.sem.Acquire(ctx, need); err != nil {
+		return err
+	}
+	defer b.sem.Release(need)
+	return f()
+}
 
 // ! ErrCrash marks a track whose analysis panicked; the run goes on with the other tracks.
 var ErrCrash = errors.New("crash")

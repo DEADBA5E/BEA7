@@ -1945,6 +1945,9 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
     use-file
     use-imported
     use-missing
+  TestLimits
+    jobs
+    usage
   TestNotes
     differences
       drifting
@@ -2000,6 +2003,9 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
     rows
       newest-generation
       no-cues
+github.com/DEADBA5E/DEADBEA7/internal/sysmem
+  TestAvailable
+    plausible
 github.com/DEADBA5E/DEADBEA7/library
   TestAnalyze
     cancelled
@@ -2018,6 +2024,9 @@ github.com/DEADBA5E/DEADBEA7/library
     again
     killed
     resumed
+  TestBudget
+    canceled
+    together
   TestCompare
     changed-file
     copies

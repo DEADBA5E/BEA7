@@ -34,12 +34,17 @@ The beat grid, key, phrases and cues need rekordbox's model weights. Without the
 -without-beats, the go engine only measures loudness and draws waveforms, and the run fills
 as with -fill; a later run with the weights adds the rest.
 
+Several tracks are analyzed at once, as many as the cores and half the free memory allow,
+and fewer long mixes, which take more memory. -jobs or $DEADBEA7_JOBS sets how many, and
+GOMEMLIMIT how much memory to use.
+
   -bpm-range MIN-MAX  tempo range, one of rekordbox's:
                       70-180, 48-95, 58-115, 68-135, 78-155,
                       88-175, 98-195, 108-215, 118-235, 128-255 (default 70-180)
   -engine NAMES       go, rekordbox or ml, or several separated by commas (default go)
   -fill               only add what is missing, never replacing or deselecting an analysis
   -force              analyze again, even if nothing changed
+  -jobs N             tracks to analyze at once; default $DEADBEA7_JOBS, or as many as the cores and free memory allow
   -json               analyze and print each result as JSON instead of saving it
   -without-beats      only measure loudness and draw waveforms, as without the weights
 

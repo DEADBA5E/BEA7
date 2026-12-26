@@ -1,0 +1,49 @@
+package cli
+
+import (
+	"testing"
+
+	"github.com/DEADBA5E/DEADBEA7/library"
+)
+
+func TestLimits(t *testing.T) {
+	const gb = 1 << 30
+	track := library.TrackMemory(0)
+	t.Run("jobs", func(t *testing.T) {
+		for _, tc := range []struct {
+			cores  int
+			env    string
+			flag   int
+			jobs   int
+			memory int64
+			name   string
+		}{
+			{cores: 10, jobs: 3, memory: 24 * gb, name: "cores"},
+			{cores: 12, jobs: 2, memory: 2 * track, name: "memory"},
+			{cores: 12, jobs: 1, memory: track / 2, name: "little-memory"},
+			{cores: 1, jobs: 1, memory: 24 * gb, name: "one-core"},
+			{cores: 9, jobs: 3, name: "unknown-memory"},
+			{cores: 1, env: "7", jobs: 7, memory: track / 2, name: "env"},
+			{cores: 1, env: "7", flag: 5, jobs: 5, name: "flag-over-env"},
+		} {
+			l, err := limitsFor(tc.flag, tc.env, tc.cores, tc.memory)
+			if err != nil || l.jobs != tc.jobs || l.memory != tc.memory {
+				t.Errorf("%s: limits %+v, %v; want %d jobs, %d bytes", tc.name, l, err, tc.jobs, tc.memory)
+			}
+		}
+	})
+	t.Run("usage", func(t *testing.T) {
+		for _, tc := range []struct {
+			env  string
+			flag int
+		}{
+			{env: "lots"},
+			{env: "0"},
+			{flag: -1},
+		} {
+			if l, err := limitsFor(tc.flag, tc.env, 4, 4*gb); err == nil {
+				t.Errorf("-jobs %d, %s=%q: limits %+v, want a usage error", tc.flag, EnvJobs, tc.env, l)
+			}
+		}
+	})
+}
