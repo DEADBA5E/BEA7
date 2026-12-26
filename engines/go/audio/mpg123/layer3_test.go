@@ -12,11 +12,14 @@ func TestIStereo(t *testing.T) {
 		const sfreq, isP = 3, 17
 		cases := map[string]struct {
 			compress uint32
+			ms       int
 			want0    float32
 			want1    float32
 		}{
-			"row 0 reads on into row 1": {compress: 0, want0: float32(1 / math.Sqrt2), want1: 1},
-			"row 1 reads zeros past it": {compress: 1, want0: 0, want1: 0},
+			"ms row 0 reads on into row 1": {compress: 0, ms: 1, want0: 1, want1: float32(math.Sqrt2)},
+			"ms row 1 reads zeros past it": {compress: 1, ms: 1, want0: 0, want1: 0},
+			"row 0 reads on into row 1":    {compress: 0, want0: float32(1 / math.Sqrt2), want1: 1},
+			"row 1 reads zeros past it":    {compress: 1, want0: 0, want1: 0},
 		}
 		for name, c := range cases {
 			t.Run(name, func(t *testing.T) {
@@ -29,7 +32,7 @@ func TestIStereo(t *testing.T) {
 					scalefac[i] = 7
 				}
 				scalefac[0] = isP
-				iStereo(xr0, xr1, scalefac, &grInfo{scalefacCompress: c.compress}, sfreq, 0, 1)
+				iStereo(xr0, xr1, scalefac, &grInfo{scalefacCompress: c.compress}, sfreq, c.ms, 1)
 				n := bandInfo[sfreq].longDiff[0]
 				for i := range n {
 					if xr0[i] != c.want0 || xr1[i] != c.want1 {

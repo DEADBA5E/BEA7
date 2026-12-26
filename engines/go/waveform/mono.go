@@ -60,7 +60,9 @@ func mono(in Input) (preview, tiny, detail []byte, err error) {
 		return nil, nil, nil, errors.Newf("waveform: channel lengths differ (%d, %d)", len(l), len(r))
 	}
 	total := len(l)
-	l16, r16 := make([]int16, total), make([]int16, total)
+	l16, r16 := samples.get(total), samples.get(total)
+	defer samples.put(l16)
+	defer samples.put(r16)
 	for i := range total {
 		l16[i], r16[i] = int16(fp.Fcvtzs32(float64(l[i]))), int16(fp.Fcvtzs32(float64(r[i])))
 	}
