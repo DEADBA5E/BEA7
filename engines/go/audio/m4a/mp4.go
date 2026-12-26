@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/alac"
 )
 
 type Frame struct {
@@ -15,6 +17,7 @@ type Frame struct {
 }
 
 type Info struct {
+	ALAC           []byte
 	ASC            []byte
 	Bits           int
 	Channels       int
@@ -63,7 +66,7 @@ var atomTable = []struct {
 }
 
 // ! FileReadMp4::getAtomMap(start, len, parent) @0x10283fc08
-func atomMap(d []byte, out []atom, start, length int64, parent uint32) []atom {
+func atomMap(d []byte, out []atom, start, length int64, parent, codec uint32) []atom {
 	be32 := func(o int64) (uint32, bool) {
 		if o < 0 || o+4 > int64(len(d)) {
 			return 0, false
@@ -102,9 +105,9 @@ func atomMap(d []byte, out []atom, start, length int64, parent uint32) []atom {
 			out = append(out, atom{data: at + hdr, size: size - hdr, typ: typ})
 			if c := atomTable[idx].child; c != -1 {
 				n := min(size-hdr, length-hdr-c)
-				out = atomMap(d, out, at+hdr+c, n, typ)
+				out = atomMap(d, out, at+hdr+c, n, typ, codec)
 			}
-			if typ == tTrak && !hasAtom(out, tEsds) {
+			if typ == tTrak && !hasAtom(out, codec) {
 				for len(out) > 0 {
 					last := out[len(out)-1].typ
 					out = out[:len(out)-1]
@@ -138,22 +141,25 @@ func find(a []atom, t uint32) (atom, bool) {
 }
 
 var (
-	ErrFormat = errors.New("m4a: unsupported channel count or sample size")
-	ErrNotAAC = errors.New("m4a: no AAC (esds) track or no mdat")
+	ErrFormat  = errors.New("m4a: unsupported channel count or sample size")
+	ErrNoTrack = errors.New("m4a: no AAC (esds) or ALAC track, or no mdat")
 )
 
 // ! FileReadMp4::analyze(bool) @0x1028446e8 up to decoderOpen
 func Parse(d []byte) (*Info, error) {
-	atoms := atomMap(d, nil, 0, int64(len(d)), 0)
+	atoms := atomMap(d, nil, 0, int64(len(d)), 0, tEsds)
 
 	if !hasAtom(atoms, tEsds) || !hasAtom(atoms, tMdat) {
-		return nil, ErrNotAAC
+		if a := atomMap(d, nil, 0, int64(len(d)), 0, tAlac); hasAtom(a, tAlac) && hasAtom(a, tMdat) {
+			return parseALAC(d, a)
+		}
+		return nil, ErrNoTrack
 	}
 	r := &rd{d: d}
 	es, _ := find(atoms, tEsds)
 	asc := esdsConfig(d, es)
 	if len(asc) == 0 {
-		return nil, ErrNotAAC
+		return nil, ErrNoTrack
 	}
 	info := &Info{ASC: asc}
 
@@ -181,15 +187,57 @@ func Parse(d []byte) (*Info, error) {
 	if info.Channels < 1 || info.Channels > 2 || info.Bits != 16 {
 		return nil, ErrFormat
 	}
+	if err := frames(r, atoms, info); err != nil {
+		return nil, err
+	}
+	return info, nil
+}
+
+func frames(r *rd, atoms []atom, info *Info) error {
 	read := frameMap
 	if fragmented(r, atoms) {
 		read = fragmentMap
 	}
 	if err := read(r, atoms, info); err != nil {
-		return nil, err
+		return err
 	}
 	if len(info.Frames) == 0 {
-		return nil, errors.New("m4a: empty frame map")
+		return errors.New("m4a: empty frame map")
+	}
+	return nil
+}
+
+// ! rekordbox reads ALAC with FileReadAlac (doc/spec/13-aac.md §1), whose atom parsing is not
+// ! traced. The rate is the cookie's 32-bit one, since hi-res timescales overflow getFormat's
+// ! 16 bits.
+func parseALAC(d []byte, atoms []atom) (*Info, error) {
+	r := &rd{d: d}
+	e, _ := find(atoms, tAlac)
+	at, end := e.data+28, min(e.data+e.size, int64(len(d)))
+	size := int64(r.u32(at))
+	if size < 12 || at+size > end || r.u32(at+4) != tAlac {
+		return nil, errors.Wrap(alac.ErrConfig, "m4a")
+	}
+	cookie := d[at : at+size]
+	c, err := alac.ParseConfig(cookie)
+	if err != nil {
+		return nil, errors.Wrap(err, "m4a")
+	}
+	if c.NumChannels > 2 {
+		return nil, ErrFormat
+	}
+	info := &Info{ALAC: cookie, Bits: int(c.BitDepth), Channels: int(c.NumChannels), SampleRate: int(c.SampleRate)}
+	if info.SampleRate == 0 {
+		if m, ok := find(atoms, tMdhd); ok {
+			info.SampleRate = int(r.u32(m.data + 0xc))
+			if r.u8(m.data) == 1 {
+				info.SampleRate = int(r.u32(m.data + 0x14))
+			}
+		}
+	}
+	info.FileSampleRate = info.SampleRate
+	if err := frames(r, atoms, info); err != nil {
+		return nil, err
 	}
 	return info, nil
 }
@@ -419,6 +467,9 @@ func (r *bitReader) get(n int) int {
 }
 
 func (i *Info) String() string {
+	if i.ALAC != nil {
+		return fmt.Sprintf("alac sr=%d ch=%d bits=%d frames=%d len=%d", i.SampleRate, i.Channels, i.Bits, len(i.Frames), i.Length)
+	}
 	return fmt.Sprintf("sr=%d fileSR=%d ch=%d sbr=%v aot=%d asc=%x frames=%d len=%d", i.SampleRate, i.FileSampleRate,
 		i.Channels, i.SBR, i.ObjectType, i.ASC, len(i.Frames), i.Length)
 }
