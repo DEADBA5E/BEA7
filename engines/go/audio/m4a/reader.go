@@ -5,6 +5,8 @@ import (
 	"sort"
 
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/alac"
 )
 
 type Backend interface {
@@ -134,6 +136,10 @@ func DecodeFile(path string, be Backend) (*Decoded, error) {
 	if err != nil {
 		return nil, errors.Wrapf(err, "m4a: %s", path)
 	}
+	if info.ALAC != nil {
+		dec, err := decodeALAC(d, info)
+		return dec, errors.Wrapf(err, "m4a: %s", path)
+	}
 	if be == nil {
 		be = DefaultBackend()
 	}
@@ -176,5 +182,35 @@ func DecodeFile(path string, be Backend) (*Decoded, error) {
 		e := min(p+block, total)
 		r.fileRead(p, L[p:e], R[p:e])
 	}
+	return &Decoded{Info: info, L: L, R: R}, nil
+}
+
+// ! FileReadAlac's scale (+0x78) is 2^-31 on left-justified samples (doc/spec/13-aac.md §1), an
+// ! exact power of two like FileReadFlac's. The length is what the packets decode to.
+func decodeALAC(d []byte, info *Info) (*Decoded, error) {
+	c, err := alac.ParseConfig(info.ALAC)
+	if err != nil {
+		return nil, err
+	}
+	dec := alac.NewDecoder(c)
+	ch := int(c.NumChannels)
+	pcm := make([]int32, int(c.FrameLength)*ch)
+	sh := 32 - uint(c.BitDepth)
+	const scale = float32(1.0 / (1 << 31))
+	L, R := make([]float32, 0, info.Length), make([]float32, 0, info.Length)
+	for i, f := range info.Frames {
+		if f.Offset < 0 || f.Offset+int64(f.Size) > int64(len(d)) {
+			return nil, errors.Newf("alac: packet %d past the end of the file", i)
+		}
+		n, err := dec.Decode(d[f.Offset:f.Offset+int64(f.Size)], pcm)
+		if err != nil {
+			return nil, errors.Wrapf(err, "packet %d", i)
+		}
+		for k := 0; k < n*ch; k += ch {
+			L = append(L, float32(pcm[k]<<sh)*scale)
+			R = append(R, float32(pcm[k+ch-1]<<sh)*scale)
+		}
+	}
+	info.Length = len(L)
 	return &Decoded{Info: info, L: L, R: R}, nil
 }

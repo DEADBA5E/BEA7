@@ -76,6 +76,7 @@ func u32s(v ...uint32) []byte {
 }
 
 type movie struct {
+	alac      []byte
 	asc       []byte
 	bits      uint16
 	channels  uint16
@@ -119,6 +120,9 @@ func (m movie) build() []byte {
 		if m.noEsds {
 			sample = box("alac", entry)
 		}
+		if m.alac != nil {
+			sample = box("alac", entry, box("alac", u32s(0), m.alac))
+		}
 		stbl := box("stbl", box("stsd", u32s(0, 1), sample), box("stts", u32s(0, 1, uint32(m.packets), m.dur)),
 			box("stsc", u32s(0, 1, 1, uint32(m.perChunk), 1)), box("stsz", u32s(0, 0, uint32(m.packets)), u32s(sizes...)), co)
 		mdhd := box("mdhd", u32s(0, 0, 0, m.timescale, 0, 0))
@@ -132,6 +136,10 @@ func (m movie) build() []byte {
 	return append(append(ftyp, trak(len(ftyp)+len(moov))...), box("mdat", payload)...)
 }
 
+func alacCookie(rate uint32, channels byte) []byte {
+	return append([]byte{0, 0, 0x10, 0, 0, 16, 40, 10, 14, channels, 0, 255}, u32s(0, 0, rate)...)
+}
+
 var lc = movie{asc: []byte{0x12, 0x10}, bits: 16, channels: 2, dur: 1024, packets: 10, perChunk: 4, timescale: 44100}
 
 func TestParse(t *testing.T) {
@@ -140,6 +148,9 @@ func TestParse(t *testing.T) {
 	sbr.asc, sbr.timescale = hierarchical(), 22050
 	wide, first := lc, lc
 	wide.co64, first.mdatFirst = true, true
+	lossless, hires := lc, lc
+	lossless.alac, lossless.dur = alacCookie(44100, 2), 4096
+	hires.alac, hires.dur, hires.timescale = alacCookie(96000, 2), 4096, 96000
 	t.Run("frames", func(t *testing.T) {
 		for _, tc := range []struct {
 			dur      int
@@ -154,6 +165,8 @@ func TestParse(t *testing.T) {
 			{dur: 2048, fileRate: 22050, movie: sbr, name: "he-hierarchical", rate: 44100, sbr: true},
 			{dur: 1024, fileRate: 44100, movie: wide, name: "co64", rate: 44100},
 			{dur: 1024, fileRate: 44100, movie: first, name: "mdat-first", rate: 44100},
+			{dur: 4096, fileRate: 44100, movie: lossless, name: "alac", rate: 44100},
+			{dur: 4096, fileRate: 96000, movie: hires, name: "alac-96k", rate: 96000},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				d := tc.movie.build()
@@ -174,13 +187,14 @@ func TestParse(t *testing.T) {
 		}
 	})
 	t.Run("reject", func(t *testing.T) {
-		alac, surround, eight := lc, lc, lc
-		alac.noEsds, surround.channels, eight.bits = true, 6, 8
+		alac, surround, eight, alacSurround := lc, lc, lc, lc
+		alac.noEsds, surround.channels, eight.bits, alacSurround.alac = true, 6, 8, alacCookie(44100, 6)
 		for _, tc := range []struct {
 			movie movie
 			name  string
 		}{
-			{movie: alac, name: "alac"},
+			{movie: alac, name: "alac-no-cookie"},
+			{movie: alacSurround, name: "alac-six-channels"},
 			{movie: surround, name: "six-channels"},
 			{movie: eight, name: "8-bit"},
 		} {
