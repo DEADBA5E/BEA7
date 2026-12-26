@@ -693,11 +693,11 @@ func iStereo(xr0, xr1 []float32, scalefac []int, g *grInfo, sfreq, msStereo, lsf
 			tab1, tab2 = tan1_1[:], tan2_1[:]
 		}
 	default:
-		p := tab - 1
+		p := 16 * (tab - 1)
 		if msStereo != 0 {
-			tab1, tab2 = pow1_2[p][:], pow2_2[p][:]
+			tab1, tab2 = pow1_2[p:], pow2_2[p:]
 		} else {
-			tab1, tab2 = pow1_1[p][:], pow2_1[p][:]
+			tab1, tab2 = pow1_1[p:], pow2_1[p:]
 		}
 	}
 	apply := func(idx, sb, stride int, isP int) {

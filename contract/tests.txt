@@ -258,6 +258,13 @@ github.com/DEADBA5E/DEADBEA7/engines/go/audio/mp3
       empty
       layer-reserved
       zeros
+github.com/DEADBA5E/DEADBEA7/engines/go/audio/mpg123
+  TestIStereo
+    lsf positions
+      ms row 0 reads on into row 1
+      ms row 1 reads zeros past it
+      row 0 reads on into row 1
+      row 1 reads zeros past it
 github.com/DEADBA5E/DEADBEA7/engines/go/audio/mpg123_test
   TestDecode
     streams
