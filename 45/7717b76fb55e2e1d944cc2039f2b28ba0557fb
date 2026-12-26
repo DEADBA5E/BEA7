@@ -1,0 +1,24 @@
+{
+  "base": "c74d013f0c77b2a8c40917ad381d9b9a474672fc",
+  "commit": "ef049c326ddba4bf2d90eb39118b50f6218c82b4",
+  "cost_usd": 0.9955535000000001,
+  "findings": [
+    {
+      "file": "internal/cli/analyze.go",
+      "line": 214,
+      "message": "The -json path calls analyze.File in a bare goroutine with neither the new per-track recover nor the memory budget. A decoder, beat, phrase or cue panic on one damaged file still ends the whole `analyze -json` run, and several long mixes can still decode at once and exceed the memory limit, although the help says fewer long mixes run at once.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/sysmem/linux.go",
+      "line": 18,
+      "message": "When a cgroup is at or over its limit, cgroupFree returns 0 with ok=true, and linuxAvailable returns that 0, which callers read as \"unknown\". memoryBudget is then 0, so limitsFor uses cores/3 jobs with no track budget and no Go memory limit, exactly when memory is exhausted. Report known-but-zero separately from unknown (or return at least 1 byte), and add a fixture for a full cgroup.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds -fill and -without-beats, sizes concurrency by free memory, and keeps a run going when one track crashes. The library fill logic looks sound from reading it (no tests were run); two gaps remain, in the -json path and in how exhausted memory is reported.",
+  "tree": "457717b76fb55e2e1d944cc2039f2b28ba0557fb",
+  "version": 1
+}
