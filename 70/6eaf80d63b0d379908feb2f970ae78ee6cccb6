@@ -1,0 +1,11 @@
+{
+  "base": "5d099843108785daef3099baf1704802d71c9310",
+  "commit": "d887ecf55315280977dc28c8da5e106d9a7b8d7d",
+  "cost_usd": 0.5973466000000001,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "MPEG-2/2.5 intensity stereo positions of 16–31 now read from flat, zero-padded tables instead of panicking, with tests for both rows and both stereo modes. The padded tables cover every position up to the 5-bit maximum and lower positions read the same values as before, so it looks safe; I read the code but did not run the tests.",
+  "tree": "706eaf80d63b0d379908feb2f970ae78ee6cccb6",
+  "version": 1
+}
