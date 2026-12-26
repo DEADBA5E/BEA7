@@ -1,0 +1,11 @@
+{
+  "base": "5d099843108785daef3099baf1704802d71c9310",
+  "commit": "82edff253a0822f855e0d6e2478388f96fcd97e3",
+  "cost_usd": 0.38541500000000006,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Fed PCM conversion skips its intermediate int16 copy, and the mono waveform pools its two int16 channel buffers between tracks. It is safe by reading (no tests were run): the conversion is equivalent, pooled buffers are fully overwritten before use, and the zoom goroutine finishes before they are returned.",
+  "tree": "6b5b03ff5341907742c0c34ccf2ffb84a77e317a",
+  "version": 1
+}
