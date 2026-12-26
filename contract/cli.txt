@@ -28,12 +28,20 @@ A track's first analysis is its current one, which players use; "deadbea7 use" c
 it. When its file changes, the next analysis becomes current, unless a device import is.
 A new -bpm-range applies to tracks as they are analyzed; use -force for the others.
 
+With -fill, a track is analyzed only when no analysis of its file has all the waveforms
+and a beat grid, and the run adds only the values and rows its engine's analysis lacks.
+The beat grid, key, phrases and cues need rekordbox's model weights. Without them, or with
+-without-beats, the go engine only measures loudness and draws waveforms, and the run fills
+as with -fill; a later run with the weights adds the rest.
+
   -bpm-range MIN-MAX  tempo range, one of rekordbox's:
                       70-180, 48-95, 58-115, 68-135, 78-155,
                       88-175, 98-195, 108-215, 118-235, 128-255 (default 70-180)
   -engine NAMES       go, rekordbox or ml, or several separated by commas (default go)
+  -fill               only add what is missing, never replacing or deselecting an analysis
   -force              analyze again, even if nothing changed
   -json               analyze and print each result as JSON instead of saving it
+  -without-beats      only measure loudness and draw waveforms, as without the weights
 
 $ deadbea7 compare -h
 Usage: deadbea7 compare [flags] [SRC...]

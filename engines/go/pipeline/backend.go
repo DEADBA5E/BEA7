@@ -43,7 +43,7 @@ func (b engineBackend) engine() (*Engine, error) {
 func (b engineBackend) Info(context.Context) (*backend.Info, error) {
 	v := "(devel) custom engine"
 	if b.e == nil {
-		v = moduleVersion() + " assets " + assetID()
+		v = ModuleVersion() + " assets " + assetID()
 	}
 	return &backend.Info{Calls: append([]backend.Stage{backend.Decode}, backend.AllStages...), Name: "go", Stages: backend.AllStages,
 		Version: v}, nil
@@ -65,10 +65,10 @@ func assetID() string {
 
 const modulePath = "github.com/DEADBA5E/DEADBEA7"
 
-// ! moduleVersion is the version of this module in the running program, which is the main module
+// ! ModuleVersion is the version of this module in the running program, which is the main module
 // ! only for DEADBEA7's own commands; anything else (a replace by a local path, no build info)
 // ! counts as a development build.
-func moduleVersion() string {
+func ModuleVersion() string {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "(devel)"

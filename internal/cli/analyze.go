@@ -16,11 +16,14 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/DEADBA5E/DEADBEA7/assets"
 	"github.com/DEADBA5E/DEADBEA7/backend/plugin"
 	"github.com/DEADBA5E/DEADBEA7/library"
 )
 
 const jobCores = 3
+
+var weights = analyze.Weights
 
 func jobs() int { return max(1, runtime.NumCPU()/jobCores) }
 
@@ -29,8 +32,10 @@ func (a app) analyze() cli.Command {
 	rng := bpmRangeFlag(fl)
 	engines := engineList{analyze.Go}
 	fl.Var(&engines, "engine", "NAMES|go, rekordbox or ml, or several separated by commas")
+	fill := fl.Bool("fill", false, "only add what is missing, never replacing or deselecting an analysis")
 	force := fl.Bool("force", false, "analyze again, even if nothing changed")
 	asJSON := fl.Bool("json", false, "analyze and print each result as JSON instead of saving it")
+	noBeats := fl.Bool("without-beats", false, "only measure loudness and draw waveforms, as without the weights")
 	return cli.Command{
 		About: `Analyze the tracks that are new or changed since the last run and save the results.
 Stop at any time; the next run continues.
@@ -42,10 +47,29 @@ are picked up first; tracks whose file is gone are kept.
 
 A track's first analysis is its current one, which players use; "deadbea7 use" changes
 it. When its file changes, the next analysis becomes current, unless a device import is.
-A new -bpm-range applies to tracks as they are analyzed; use -force for the others.`,
+A new -bpm-range applies to tracks as they are analyzed; use -force for the others.
+
+With -fill, a track is analyzed only when no analysis of its file has all the waveforms
+and a beat grid, and the run adds only the values and rows its engine's analysis lacks.
+The beat grid, key, phrases and cues need rekordbox's model weights. Without them, or with
+-without-beats, the go engine only measures loudness and draws waveforms, and the run fills
+as with -fill; a later run with the weights adds the rest.`,
 		Args:  "[SRC...]",
 		Flags: fl,
 		Run: func(ctx context.Context, args []string) error {
+			if *noBeats && slices.ContainsFunc(engines, func(e analyze.Backend) bool { return e != analyze.Go }) {
+				return cli.UsageError("analyze: -without-beats takes only the go engine")
+			}
+			if *force && (*fill || *noBeats) {
+				return cli.UsageError("analyze: -force replaces analyses; -fill and -without-beats never do")
+			}
+			if !*noBeats && slices.Contains(engines, analyze.Go) && errors.Is(weights(), assets.ErrNoAssets) {
+				if *force {
+					return errors.New("analyze: -force replaces analyses, which needs the go engine's model weights (see RB_ASSETS)")
+				}
+				fmt.Fprintln(a.err, "deadbea7: no rekordbox model weights (see RB_ASSETS): the go engine skips beats, key, phrases and cues")
+				*noBeats = true
+			}
 			o := analyze.Options{BPMRange: int(*rng)}
 			if *asJSON {
 				if len(engines) > 1 {
@@ -54,16 +78,16 @@ A new -bpm-range applies to tracks as they are analyzed; use -force for the othe
 				if err := engines.check(ctx); err != nil {
 					return err
 				}
-				o.Backend = engines[0]
+				o.Backend, o.NoBeats = engines[0], *noBeats && engines[0] == analyze.Go
 				return a.print(ctx, args, o)
 			}
-			return a.save(ctx, args, engines, library.Options{Analyze: o, Force: *force, Jobs: jobs()})
+			return a.save(ctx, args, engines, library.Options{Analyze: o, Fill: *fill, Force: *force, Jobs: jobs()}, *noBeats)
 		},
 		Summary: "Analyze what is new or changed",
 	}
 }
 
-func (a app) save(ctx context.Context, args []string, engines engineList, o library.Options) error {
+func (a app) save(ctx context.Context, args []string, engines engineList, o library.Options, noBeats bool) error {
 	targets, err := source.Resolve(ctx, args)
 	if err != nil {
 		return err
@@ -73,7 +97,7 @@ func (a app) save(ctx context.Context, args []string, engines engineList, o libr
 	}
 	var failed int
 	for _, t := range targets {
-		n, err := a.saveTarget(ctx, t, engines, o)
+		n, err := a.saveTarget(ctx, t, engines, o, noBeats)
 		if err != nil {
 			return err
 		}
@@ -85,7 +109,7 @@ func (a app) save(ctx context.Context, args []string, engines engineList, o libr
 	return nil
 }
 
-func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList, o library.Options) (failed int, err error) {
+func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList, o library.Options, noBeats bool) (failed int, err error) {
 	db, changes, err := t.Sync(ctx)
 	if err != nil {
 		return 0, err
@@ -100,8 +124,10 @@ func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList
 		fmt.Fprintf(a.out, "  %d files added, %d changed, %d moved, %d missing, %d playlists updated\n", changes.Added, changes.Changed, changes.Moved, changes.Missing, changes.Playlists)
 	}
 	o.Scopes = t.Scopes
+	fill := o.Fill
 	for _, e := range engines {
-		o.Analyze.Backend = e
+		o.Analyze.Backend, o.Analyze.NoBeats = e, noBeats && e == analyze.Go
+		o.Fill = fill || o.Analyze.NoBeats
 		var done, bad int
 		err := library.Analyze(ctx, db, t.Root, o, func(r library.Outcome) {
 			done++

@@ -1965,6 +1965,11 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
       none
       unknown-command
       unknown-flag
+  TestWithoutBeats
+    again
+    force
+    no-weights
+    usage
 github.com/DEADBA5E/DEADBEA7/internal/golden
   TestWired
     mask
@@ -2007,10 +2012,20 @@ github.com/DEADBA5E/DEADBEA7/library
     forced
     interrupted
     up-to-date
+  TestAnalyzeWithoutBeats
+    again
+    killed
+    resumed
   TestCompare
     changed-file
     copies
     same-tempo-other-beats
+  TestFill
+    completed
+    missing-waveform
+    other-tracks
+    second-run
+    without-beats
   TestPending
     changed-file
     missing-file

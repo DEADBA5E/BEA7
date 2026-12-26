@@ -7,6 +7,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/assets"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/grid"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/cue"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/key"
@@ -17,6 +18,7 @@ import (
 
 type Options struct {
 	BPMRange   int
+	NoBeats    bool
 	NoCue      bool
 	NoKey      bool
 	NoLoudness bool
@@ -112,6 +114,13 @@ func Default() (*Engine, error) {
 	return defaultEngine, defaultErr
 }
 
+// ! WithoutBeats decodes and measures loudness and waveforms, which need no rekordbox assets; it
+// ! analyzes only with Options.NoBeats.
+func WithoutBeats() *Engine {
+	g := &Go{M4A: m4a.DefaultBackend()}
+	return &Engine{Decoder: g, Loudness: g, Waveform: g}
+}
+
 func (e *Engine) File(ctx context.Context, path string, o Options) (*Result, error) {
 	d, err := e.Decoder.Decode(ctx, path)
 	if err != nil {
@@ -138,6 +147,10 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 	}
 	if !o.NoLoudness {
 		wg.Go(func() { r.Loudness, loudErr = e.Loudness.Loudness(ctx, d) })
+	}
+	if o.NoBeats {
+		wg.Wait()
+		return r, errors.CombineErrors(errors.Wrap(waveErr, "waveform"), errors.Wrap(loudErr, "loudness"))
 	}
 	s, err := e.Beat.Beats(ctx, d)
 	if err != nil {
