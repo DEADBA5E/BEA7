@@ -1948,6 +1948,7 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
     use-imported
     use-missing
   TestLimits
+    go-memory-limit
     jobs
     usage
   TestNotes
@@ -2008,6 +2009,8 @@ github.com/DEADBA5E/DEADBEA7/internal/masterdb
 github.com/DEADBA5E/DEADBEA7/internal/sysmem
   TestAvailable
     plausible
+  TestLinuxAvailable
+    fixtures
 github.com/DEADBA5E/DEADBEA7/library
   TestAnalyze
     cancelled

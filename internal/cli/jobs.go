@@ -61,6 +61,12 @@ func limitsFor(flag int, env string, cores int, memory int64) (limits, error) {
 
 func (l limits) apply() {
 	if l.memory > 0 && os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(l.memory)
+		debug.SetMemoryLimit(l.goMemoryLimit())
 	}
+}
+
+// ! goMemoryLimit is at least what one five-minute track takes, so that little free memory doesn't keep
+// ! the garbage collector running without end.
+func (l limits) goMemoryLimit() int64 {
+	return max(l.memory, library.TrackMemory(0))
 }

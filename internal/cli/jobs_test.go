@@ -32,6 +32,18 @@ func TestLimits(t *testing.T) {
 			}
 		}
 	})
+	t.Run("go-memory-limit", func(t *testing.T) {
+		for _, tc := range []struct {
+			memory, want int64
+		}{
+			{track / 4, track},
+			{24 * gb, 24 * gb},
+		} {
+			if got := (limits{memory: tc.memory}).goMemoryLimit(); got != tc.want {
+				t.Errorf("%d bytes free: Go memory limit %d, want %d", tc.memory, got, tc.want)
+			}
+		}
+	})
 	t.Run("usage", func(t *testing.T) {
 		for _, tc := range []struct {
 			env  string
