@@ -47,7 +47,9 @@ func mostAtOnce(t *testing.T, b budget, needs []int64) int64 {
 				n := running.Add(1)
 				for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
 				}
-				time.Sleep(20 * time.Millisecond)
+				for deadline := time.Now().Add(2 * time.Millisecond); most.Load() < int64(len(needs)) && time.Now().Before(deadline); {
+					time.Sleep(50 * time.Microsecond)
+				}
 				running.Add(-1)
 				return nil
 			})
