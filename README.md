@@ -18,11 +18,12 @@ go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7@latest
 deadbea7 analyze ~/Music                    # analyze what is new or changed, into ~/Music/main.cdb
 deadbea7 analyze -json track.mp3            # print one track's results instead
 deadbea7 analyze -engine rekordbox ~/Music  # add a second engine's results
+deadbea7 analyze -fill ~/Music/main.cdb     # only add what the library lacks, replacing nothing
 deadbea7 compare ~/Music                    # compare BPM and key across tags and engines
 deadbea7 use rekordbox ~/Music/track.mp3    # choose which engine's result is current
 ```
 
-It needs rekordbox's model weights, which this repository doesn't include. It reads them from rekordbox 7 in `/Applications`, or from a folder named by `RB_ASSETS`; make one on a machine that has rekordbox with `go run ./cmd/assets DIR` in a clone of this repository.
+It needs rekordbox's model weights, which this repository doesn't include. It reads them from rekordbox 7 in `/Applications`, or from a folder named by `RB_ASSETS`; make one on a machine that has rekordbox with `go run ./cmd/assets DIR` in a clone of this repository. Without them, `analyze` still measures loudness and draws the waveforms, and a later run with the weights adds the rest.
 
 Each track goes through these steps:
 

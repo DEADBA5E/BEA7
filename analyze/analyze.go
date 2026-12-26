@@ -26,12 +26,16 @@ const (
 	Rekordbox Backend = "rekordbox"
 )
 
-var ErrBackend = errors.New("analyze: unknown backend")
+var (
+	ErrBackend = errors.New("analyze: unknown backend")
+	ErrNoBeats = errors.New("analyze: only the go engine analyzes without beats")
+)
 
 type Options struct {
 	BPMRange   int
 	Backend    Backend
 	Cache      *backend.Cache
+	NoBeats    bool
 	NoCue      bool
 	NoKey      bool
 	NoLoudness bool
@@ -106,6 +110,9 @@ type Result struct {
 }
 
 func File(ctx context.Context, path string, o Options) (*Result, error) {
+	if o.NoBeats {
+		return withoutBeats(ctx, path, o)
+	}
 	b, err := o.backend()
 	if err != nil {
 		return nil, err
@@ -119,6 +126,37 @@ func File(ctx context.Context, path string, o Options) (*Result, error) {
 		return nil, err
 	}
 	return fromBackend(path, br, o)
+}
+
+// ! withoutBeats gives the loudness and waveforms alone, which need none of rekordbox's model
+// ! weights, so the beat grid and everything read from it (key, phrases, cues) are left out.
+func withoutBeats(ctx context.Context, path string, o Options) (*Result, error) {
+	if o.Backend != "" && o.Backend != Go || len(o.Stages) > 0 {
+		return nil, ErrNoBeats
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, errors.Wrap(err, "analyze")
+	}
+	pr, err := pipeline.WithoutBeats().File(ctx, abs, pipeline.Options{NoBeats: true, NoLoudness: o.NoLoudness, NoWaveform: o.NoWaveform})
+	if err != nil {
+		return nil, err
+	}
+	r := &Result{Path: path}
+	if pr.Waveform != nil {
+		r.setWaveform(pr.Waveform.Tags())
+	}
+	if !o.NoLoudness {
+		r.Loudness = newLoudness(pr.Loudness)
+	}
+	return r, nil
+}
+
+// ! Weights is nil when the go engine has rekordbox's model weights, which its beat grid needs, and
+// ! otherwise says why not (assets.ErrNoAssets when there are none).
+func Weights() error {
+	_, err := pipeline.Default()
+	return err
 }
 
 // ! With per-stage backends or a cache, the analysis runs stage by stage (backend.Compose);
