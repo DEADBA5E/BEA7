@@ -143,10 +143,10 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 	var wg sync.WaitGroup
 	var waveErr, loudErr, keyErr error
 	if !o.NoWaveform {
-		wg.Go(func() { r.Waveform, waveErr = e.Waveform.Waveform(ctx, d) })
+		wg.Go(func() { waveErr = safely(func() (err error) { r.Waveform, err = e.Waveform.Waveform(ctx, d); return }) })
 	}
 	if !o.NoLoudness {
-		wg.Go(func() { r.Loudness, loudErr = e.Loudness.Loudness(ctx, d) })
+		wg.Go(func() { loudErr = safely(func() (err error) { r.Loudness, err = e.Loudness.Loudness(ctx, d); return }) })
 	}
 	if o.NoBeats {
 		wg.Wait()
@@ -162,7 +162,7 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 	if !o.NoKey {
 		wg.Go(func() {
 			if keyErr = ctx.Err(); keyErr == nil {
-				r.Key, keyErr = e.Key.Key(ctx, d, r.Beats, r.BPM)
+				keyErr = safely(func() (err error) { r.Key, err = e.Key.Key(ctx, d, r.Beats, r.BPM); return })
 			}
 		})
 	}
@@ -181,6 +181,19 @@ func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options
 		return nil, err
 	}
 	return r, nil
+}
+
+// ! ErrCrash marks a stage that panicked in one of the goroutines Analyze runs stages in, where no
+// ! caller's recover reaches.
+var ErrCrash = errors.New("crash")
+
+func safely(f func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Mark(errors.Newf("panic: %v", r), ErrCrash)
+		}
+	}()
+	return f()
 }
 
 func (e *Engine) structure(ctx context.Context, path string, d *Decoded, r *Result, o Options) error {

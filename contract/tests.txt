@@ -1488,6 +1488,8 @@ github.com/DEADBA5E/DEADBEA7/engines/go/pipeline
       kept
       released
     released-bound
+  TestStageCrash
+    stages
   TestVersion
     module
       absent

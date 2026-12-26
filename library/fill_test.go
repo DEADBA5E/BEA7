@@ -21,6 +21,7 @@ import (
 	"github.com/mewkiz/flac/meta"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/pipeline"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/waveform"
 )
 
@@ -331,9 +332,12 @@ func TestAnalyzeCrash(t *testing.T) {
 	}
 	defer func(f func(context.Context, string, analyze.Options) (*analyze.Result, error)) { analyzeFile = f }(analyzeFile)
 	analyzeFile = func(_ context.Context, path string, _ analyze.Options) (*analyze.Result, error) {
-		if filepath.Base(path) == "b.flac" {
+		switch filepath.Base(path) {
+		case "b.flac":
 			var s []int
 			_ = s[len(path)]
+		case "c.flac":
+			return nil, errors.Wrap(errors.Mark(errors.New("panic: in a stage"), pipeline.ErrCrash), "waveform")
 		}
 		return partial(), nil
 	}
@@ -347,15 +351,17 @@ func TestAnalyzeCrash(t *testing.T) {
 				failed[r.Track.Path] = r.Err
 			}
 		})
-		if err != nil || done != len(names) || len(failed) != 1 {
-			t.Fatalf("%d done, failed %v, %v; want every track reported and one crash", done, failed, err)
+		if err != nil || done != len(names) || len(failed) != 2 {
+			t.Fatalf("%d done, failed %v, %v; want every track reported and two crashes", done, failed, err)
 		}
-		crash := failed["b.flac"]
-		if !errors.Is(crash, ErrCrash) || !strings.Contains(crash.Error(), filepath.Join(root, "b.flac")) || !strings.Contains(crash.Error(), "index out of range") {
-			t.Errorf("b.flac: %v, want a crash with the file's path and the panic", crash)
+		for name, panicked := range map[string]string{"b.flac": "index out of range", "c.flac": "waveform: panic: in a stage"} {
+			crash := failed[name]
+			if !errors.Is(crash, ErrCrash) || !strings.Contains(crash.Error(), "crash analyzing "+filepath.Join(root, name)) || !strings.Contains(crash.Error(), panicked) {
+				t.Errorf("%s: %v, want a crash with the file's path and the panic", name, crash)
+			}
 		}
-		if left := missing(t, db, false); !slices.Equal(left, []string{"b.flac"}) {
-			t.Errorf("missing %v, want only the crashed track", left)
+		if left := missing(t, db, false); !slices.Equal(left, []string{"b.flac", "c.flac"}) {
+			t.Errorf("missing %v, want only the crashed tracks", left)
 		}
 	})
 }

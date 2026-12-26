@@ -248,15 +248,20 @@ func (b budget) run(ctx context.Context, need int64, f func() error) error {
 }
 
 // ! ErrCrash marks a track whose analysis panicked; the run goes on with the other tracks.
-var ErrCrash = errors.New("crash")
+var ErrCrash = pipeline.ErrCrash
 
 func analyzeTrackSafely(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) (err error) {
+	file := filepath.Join(root, filepath.FromSlash(t.Path))
 	defer func() {
 		if r := recover(); r != nil {
-			err = errors.Mark(errors.Newf("library: crash analyzing %s: %v", filepath.Join(root, filepath.FromSlash(t.Path)), r), ErrCrash)
+			err = errors.Mark(errors.Newf("library: crash analyzing %s: %v", file, r), ErrCrash)
 		}
 	}()
-	return analyzeTrack(ctx, db, mu, root, t, src, o)
+	err = analyzeTrack(ctx, db, mu, root, t, src, o)
+	if errors.Is(err, ErrCrash) {
+		return errors.Wrapf(err, "library: crash analyzing %s", file)
+	}
+	return err
 }
 
 func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) error {
