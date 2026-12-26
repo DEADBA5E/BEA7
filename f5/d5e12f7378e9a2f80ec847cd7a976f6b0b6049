@@ -1,0 +1,30 @@
+{
+  "base": "5d099843108785daef3099baf1704802d71c9310",
+  "commit": "4c20053d5d9bf5b1a384f78aff97d05a459d62d2",
+  "cost_usd": 0.9183154,
+  "findings": [
+    {
+      "file": "engines/go/audio/m4a/reader.go",
+      "line": 200,
+      "message": "The capacity comes from info.Length, a sum of untrusted stts/trun durations. A file with corrupt durations can request terabytes and panic in make or run out of memory, instead of returning an error or decoding. ALAC output is bounded, so cap it with min(info.Length, len(info.Frames)*int(c.FrameLength)).",
+      "severity": "advice"
+    },
+    {
+      "file": "engines/go/audio/m4a/alac_test.go",
+      "line": 168,
+      "message": "No test calls DecodeFile on an ALAC file: this helper calls decodeALAC directly, and only when ffmpeg is installed and -short is off. The new DecodeFile branch is never tested, and scaling, mono L/R and the adaptive predictor (the alac package's rice tests use zero coefficients) go untested without ffmpeg. Add a synthetic ALAC case to TestDecodeFile and a rice case with non-zero coefficients.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 29,
+      "message": "The README still says the decode step takes \"M4A/MP4 (AAC)\", and doc/spec/00-overview.md:127 still lists supported input as AAC-LC and HE-AAC only. Users reading either will think ALAC files are unsupported, which is the behavior this commit changes.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a pure-Go port of Apple's ALAC decoder and routes M4A/MP4 files with an ALAC track through it. I read the port for correctness but ran no tests, and found nothing blocking; the findings are one allocation risk on corrupt files, a test gap and stale docs.",
+  "tree": "f5d5e12f7378e9a2f80ec847cd7a976f6b0b6049",
+  "version": 1
+}
