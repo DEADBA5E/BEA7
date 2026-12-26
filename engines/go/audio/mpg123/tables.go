@@ -32,7 +32,9 @@ var (
 	ispow   [8207]float32
 	// ! pow1_1, pow2_1, pow1_2 and pow2_2 are C's [2][16] arrays laid out flat, followed by 16 zeros.
 	// ! iStereo indexes row p of them with MPEG-2 intensity positions of up to 5 bits (0..31), so row 0
-	// ! reads on into row 1 as in C, and row 1 reads the zeros where C reads past the array.
+	// ! reads on into row 1 as in C, and row 1 reads the zeros where C reads past the array. The arrays
+	// ! are file-scope statics, whose order in memory the compiler chooses, so the source does not say
+	// ! what C reads there.
 	pow1_1, pow2_1, pow1_2, pow2_2 [2*16 + 16]float32
 	tan1_1, tan2_1, tan1_2, tan2_2 [16]float32
 	tfcos12                        [3]float32
