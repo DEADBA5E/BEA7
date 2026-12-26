@@ -147,6 +147,9 @@ func TestAnalyze(t *testing.T) {
 		if code != 1 || !strings.Contains(out, "2 files added") || !strings.Contains(out, "go: 0 analyzed, 2 failed, 0 up to date") || strings.Count(stderr, "deadbea7: ") != 2 {
 			t.Errorf("exit %d, stdout %q, stderr %q", code, out, stderr)
 		}
+		if !strings.Contains(out, "  go failed: a.mp3: ") || !strings.Contains(out, "  go failed: b.mp3: ") || !strings.HasSuffix(out, "go: 0 analyzed, 2 failed, 0 up to date\n") {
+			t.Errorf("stdout %q, want each failed track and its reason before the summary line", out)
+		}
 	})
 }
 

@@ -8,10 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/cockroachdb/errors"
 	mflac "github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/frame"
 	"github.com/mewkiz/flac/meta"
@@ -309,4 +311,49 @@ func readWhileWriting(ctx context.Context, path string) error {
 	defer db.Close()
 	_, err = cdb.New(db).ListSelectedWaveforms(ctx, new("PWV6"))
 	return err
+}
+
+func TestAnalyzeCrash(t *testing.T) {
+	db, err := cdb.OpenMemory(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	names := []string{"a.flac", "b.flac", "c.flac"}
+	tracks := make([]cdb.Track, len(names))
+	for i, name := range names {
+		tracks[i] = cdb.Track{FilePath: new(name), Uuid: cdb.NewUUID()}
+	}
+	if err := cdb.Save(t.Context(), db, cdb.Library{Tracks: tracks}); err != nil {
+		t.Fatal(err)
+	}
+	defer func(f func(context.Context, string, analyze.Options) (*analyze.Result, error)) { analyzeFile = f }(analyzeFile)
+	analyzeFile = func(_ context.Context, path string, _ analyze.Options) (*analyze.Result, error) {
+		if filepath.Base(path) == "b.flac" {
+			var s []int
+			_ = s[len(path)]
+		}
+		return partial(), nil
+	}
+	t.Run("panic", func(t *testing.T) {
+		root := t.TempDir()
+		failed := map[string]error{}
+		var done int
+		err = Analyze(t.Context(), db, root, Options{Analyze: analyze.Options{NoBeats: true}, Fill: true, Jobs: 2}, func(r Outcome) {
+			done++
+			if r.Err != nil {
+				failed[r.Track.Path] = r.Err
+			}
+		})
+		if err != nil || done != len(names) || len(failed) != 1 {
+			t.Fatalf("%d done, failed %v, %v; want every track reported and one crash", done, failed, err)
+		}
+		crash := failed["b.flac"]
+		if !errors.Is(crash, ErrCrash) || !strings.Contains(crash.Error(), filepath.Join(root, "b.flac")) || !strings.Contains(crash.Error(), "index out of range") {
+			t.Errorf("b.flac: %v, want a crash with the file's path and the panic", crash)
+		}
+		if left := missing(t, db, false); !slices.Equal(left, []string{"b.flac"}) {
+			t.Errorf("missing %v, want only the crashed track", left)
+		}
+	})
 }

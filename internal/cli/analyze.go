@@ -128,11 +128,12 @@ func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList
 	for _, e := range engines {
 		o.Analyze.Backend, o.Analyze.NoBeats = e, noBeats && e == analyze.Go
 		o.Fill = fill || o.Analyze.NoBeats
-		var done, bad int
+		var done int
+		var bad []library.Outcome
 		err := library.Analyze(ctx, db, t.Root, o, func(r library.Outcome) {
 			done++
 			if r.Err != nil {
-				bad++
+				bad = append(bad, r)
 				fmt.Fprintf(a.err, "deadbea7: %s: %v\n", r.Track.Path, r.Err)
 				return
 			}
@@ -145,8 +146,12 @@ func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList
 		if err != nil {
 			return failed, err
 		}
-		fmt.Fprintf(a.out, "  %s: %d analyzed, %d failed, %d up to date\n", e, done-bad, bad, len(all)-done)
-		failed += bad
+		slices.SortFunc(bad, func(x, y library.Outcome) int { return strings.Compare(x.Track.Path, y.Track.Path) })
+		for _, r := range bad {
+			fmt.Fprintf(a.out, "  %s failed: %s: %v\n", e, r.Track.Path, r.Err)
+		}
+		fmt.Fprintf(a.out, "  %s: %d analyzed, %d failed, %d up to date\n", e, done-len(bad), len(bad), len(all)-done)
+		failed += len(bad)
 	}
 	return failed, nil
 }

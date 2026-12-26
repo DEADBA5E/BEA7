@@ -179,7 +179,7 @@ func Analyze(ctx context.Context, db *sql.DB, root string, o Options, report fun
 	for range max(o.Jobs, 1) {
 		wg.Go(func() {
 			for t := range queue {
-				err := analyzeTrack(ctx, db, &mu, root, t, src, o)
+				err := analyzeTrackSafely(ctx, db, &mu, root, t, src, o)
 				if ctx.Err() != nil && err != nil {
 					continue
 				}
@@ -202,13 +202,27 @@ feed:
 	return ctx.Err()
 }
 
+var analyzeFile = analyze.File
+
+// ! ErrCrash marks a track whose analysis panicked; the run goes on with the other tracks.
+var ErrCrash = errors.New("crash")
+
+func analyzeTrackSafely(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Mark(errors.Newf("library: crash analyzing %s: %v", filepath.Join(root, filepath.FromSlash(t.Path)), r), ErrCrash)
+		}
+	}()
+	return analyzeTrack(ctx, db, mu, root, t, src, o)
+}
+
 func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, t Track, src Source, o Options) error {
 	rel := filepath.FromSlash(t.Path)
 	if !filepath.IsLocal(rel) {
 		return errors.Newf("library: path %q leaves the content root", t.Path)
 	}
 	started := cdb.Now()
-	r, err := analyze.File(ctx, filepath.Join(root, rel), o.Analyze)
+	r, err := analyzeFile(ctx, filepath.Join(root, rel), o.Analyze)
 	if err != nil {
 		return err
 	}

@@ -2012,6 +2012,8 @@ github.com/DEADBA5E/DEADBEA7/library
     forced
     interrupted
     up-to-date
+  TestAnalyzeCrash
+    panic
   TestAnalyzeWithoutBeats
     again
     killed
