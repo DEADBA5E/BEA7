@@ -28,9 +28,14 @@ var (
 	// ! gainMem mirrors the mpg123_handle memory around gainpow2: shortLimit[9][14] (ints),
 	// ! gainpow2[378], muls[27][64]. layer3's pow2gain pointer arithmetic can index past the
 	// ! end of gainpow2 for extreme scalefactors; the C code then reads muls.
-	gainMem                        [126 + 378 + 27*64 + 64]float32
-	ispow                          [8207]float32
-	pow1_1, pow2_1, pow1_2, pow2_2 [2][16]float32
+	gainMem [126 + 378 + 27*64 + 64]float32
+	ispow   [8207]float32
+	// ! pow1_1, pow2_1, pow1_2 and pow2_2 are C's [2][16] arrays laid out flat, followed by 16 zeros.
+	// ! iStereo indexes row p of them with MPEG-2 intensity positions of up to 5 bits (0..31), so row 0
+	// ! reads on into row 1 as in C, and row 1 reads the zeros where C reads past the array. The arrays
+	// ! are file-scope statics, whose order in memory the compiler chooses, so the source does not say
+	// ! what C reads there.
+	pow1_1, pow2_1, pow1_2, pow2_2 [2*16 + 16]float32
 	tan1_1, tan2_1, tan1_2, tan2_2 [16]float32
 	tfcos12                        [3]float32
 	tfcos36                        [9]float32
@@ -69,9 +74,8 @@ func init() {
 	rd(tan2_1[:])
 	rd(tan1_2[:])
 	rd(tan2_2[:])
-	for _, t := range []*[2][16]float32{&pow1_1, &pow2_1, &pow1_2, &pow2_2} {
-		rd(t[0][:])
-		rd(t[1][:])
+	for _, t := range []*[2*16 + 16]float32{&pow1_1, &pow2_1, &pow1_2, &pow2_2} {
+		rd(t[:2*16])
 	}
 	rd(cos64[:])
 	rd(cos32[:])
