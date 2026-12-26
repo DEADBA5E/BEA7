@@ -43,7 +43,7 @@ func fillOne(t *testing.T, db *sql.DB, track string, r *analyze.Result, src Sour
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fill(t.Context(), db, lib, src); err != nil {
+	if err := fill(t.Context(), db, lib, tagMap(r.Tags), src); err != nil {
 		t.Fatal(err)
 	}
 	if err := cdb.Validate(t.Context(), db); err != nil {
@@ -181,6 +181,63 @@ func TestFill(t *testing.T) {
 		sum := sha256.Sum256(got.Data)
 		if !bytes.Equal(f.Tags["PWV6"], full.Tags.PWV6) || !bytes.Equal(f.Tags["PWVC"], full.Tags.PWVC) || !bytes.Equal(f.Tags["PWV7"], old.Tags["PWV7"]) || *got.Sha256 != hex.EncodeToString(sum[:]) {
 			t.Errorf("2EX tags %v: want PWV6 and PWVC added, the PWV7 it had kept, and its checksum updated", slices.Sorted(maps.Keys(f.Tags)))
+		}
+	})
+	t.Run("anlz-tags-without-beats", func(t *testing.T) {
+		files := func(t *testing.T) map[string]map[string][]byte {
+			t.Helper()
+			lib, err := cdb.Load(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := map[string]map[string][]byte{}
+			for _, f := range lib.AnalysisFiles {
+				p, err := anlz.Parse(f.Data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if sum := sha256.Sum256(f.Data); *f.Sha256 != hex.EncodeToString(sum[:]) || *f.Path != anlz.DevicePath(a.Uuid, f.Kind) {
+					t.Errorf("%s: checksum %s, path %s: want its own", f.Kind, *f.Sha256, *f.Path)
+				}
+				out[f.Kind] = p.Tags
+			}
+			return out
+		}
+		was := files(t)
+		wave, more := partial(), partial()
+		wave.Tags.PWV7 = append([]byte(nil), wave.Tags.PWV7...)
+		wave.Tags.PWV7[len(wave.Tags.PWV7)-1] = 8
+		for _, tc := range []struct {
+			name string
+			lose string
+			args []any
+		}{
+			{"tag", "UPDATE analysis_files SET data=? WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{anlz.Files(map[string][]byte{"PWV7": was["2EX"]["PWV7"]})["2EX"], a.Uuid}},
+			{"file", "DELETE FROM analysis_files WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{a.Uuid}},
+		} {
+			for _, q := range []struct {
+				sql  string
+				args []any
+			}{{tc.lose, tc.args}, {"DELETE FROM waveforms WHERE kind='PWV6' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{a.Uuid}}} {
+				if _, err := db.ExecContext(ctx, q.sql, q.args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fillOne(t, db, a.Uuid, wave, without)
+			got := files(t)
+			seven := was["2EX"]["PWV7"]
+			if tc.name == "file" {
+				seven = wave.Tags.PWV7
+			}
+			if !bytes.Equal(got["2EX"]["PWV6"], more.Tags.PWV6) || !bytes.Equal(got["2EX"]["PWVC"], more.Tags.PWVC) || !bytes.Equal(got["2EX"]["PWV7"], seven) {
+				t.Errorf("lost %s: 2EX tags %v, want the waveforms back in it", tc.name, slices.Sorted(maps.Keys(got["2EX"])))
+			}
+			if len(got["DAT"]["PWAV"]) == 0 || !bytes.Equal(got["DAT"]["PWAV"], was["DAT"]["PWAV"]) {
+				t.Errorf("lost %s: DAT's PWAV changed, want it kept", tc.name)
+			}
+			if left := missing(t, db, true); !slices.Equal(left, []string{"b.flac"}) {
+				t.Errorf("lost %s: missing with beats %v, want b", tc.name, left)
+			}
 		}
 	})
 	t.Run("other-tracks", func(t *testing.T) {

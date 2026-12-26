@@ -283,7 +283,7 @@ func analyzeTrack(ctx context.Context, db *sql.DB, mu *sync.Mutex, root string, 
 	mu.Lock()
 	defer mu.Unlock()
 	if o.Fill {
-		return fill(ctx, db, lib, src)
+		return fill(ctx, db, lib, tagMap(r.Tags), src)
 	}
 	return save(ctx, db, lib, src)
 }
@@ -329,7 +329,7 @@ func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 // ! track has none of it, and gives the track a tempo and key only where it has none. The provider's
 // ! own analyses of what the file was before it changed are dropped, as save drops them. Completing an
 // ! analysis made without beats takes the version of the run that found them.
-func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
+func fill(ctx context.Context, db *sql.DB, lib cdb.Library, tags map[string][]byte, src Source) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return errors.Wrap(err, "library")
@@ -344,7 +344,7 @@ func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 		target = a.Uuid
 		err = cdb.SaveTx(ctx, tx, lib)
 	case err == nil:
-		err = complete(ctx, tx, target, lib, src)
+		err = complete(ctx, tx, target, lib, tags, src)
 	}
 	if err != nil {
 		return errors.Wrap(err, "library")
@@ -364,7 +364,7 @@ func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	return errors.Wrap(tx.Commit(), "library")
 }
 
-func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, src Source) error {
+func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, tags map[string][]byte, src Source) error {
 	a := lib.Analyses[0]
 	if _, err := tx.ExecContext(ctx, `UPDATE analyses SET bpm_100=coalesce(bpm_100, ?), "key"=coalesce("key", ?), gain=coalesce(gain, ?), lufs=coalesce(lufs, ?),
 		peak=coalesce(peak, ?), phrase_end_beat=coalesce(phrase_end_beat, ?) WHERE uuid=?`, a.Bpm100, a.Key, a.Gain, a.Lufs, a.Peak, a.PhraseEndBeat, target); err != nil {
@@ -410,22 +410,8 @@ func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, s
 	if err != nil {
 		return err
 	}
-	for _, f := range lib.AnalysisFiles {
-		old, ok := files[f.Kind]
-		if !ok {
-			f.AnalysisUuid = target
-			add.AnalysisFiles = append(add.AnalysisFiles, f)
-			continue
-		}
-		data, err := extend(f.Kind, old, f.Data)
-		if err != nil {
-			return err
-		}
-		if data == nil {
-			continue
-		}
-		sum := sha256.Sum256(data)
-		if _, err := tx.ExecContext(ctx, "UPDATE analysis_files SET data=?, sha256=? WHERE analysis_uuid=? AND kind=?", data, hex.EncodeToString(sum[:]), target, f.Kind); err != nil {
+	if len(files) > 0 || len(lib.AnalysisFiles) > 0 {
+		if err := completeFiles(ctx, tx, target, a.TrackUuid, files, tags, &add); err != nil {
 			return err
 		}
 	}
@@ -445,6 +431,44 @@ func complete(ctx context.Context, tx *sql.Tx, target string, lib cdb.Library, s
 		}
 	}
 	return cdb.SaveTx(ctx, tx, add)
+}
+
+// ! completeFiles adds the tags an analysis's ANLZ files lack, and the files it lacks. A run without beats
+// ! has no beat grid for a new file, so that one takes it from the files there are.
+func completeFiles(ctx context.Context, tx *sql.Tx, target, track string, files, tags map[string][]byte, add *cdb.Library) error {
+	all := maps.Clone(tags)
+	for _, kind := range slices.Sorted(maps.Keys(files)) {
+		f, err := anlz.Parse(files[kind])
+		if err != nil {
+			return errors.Wrap(err, "library")
+		}
+		maps.Copy(all, f.Tags)
+	}
+	made := anlz.Files(all)
+	for _, kind := range slices.Sorted(maps.Keys(made)) {
+		old, ok := files[kind]
+		if !ok {
+			add.AnalysisFiles = append(add.AnalysisFiles, analysisFile(target, track, kind, made[kind]))
+			continue
+		}
+		data, err := extend(kind, old, made[kind])
+		if err != nil {
+			return err
+		}
+		if data == nil {
+			continue
+		}
+		f := analysisFile(target, track, kind, data)
+		if _, err := tx.ExecContext(ctx, "UPDATE analysis_files SET data=?, sha256=? WHERE analysis_uuid=? AND kind=?", f.Data, f.Sha256, target, kind); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func analysisFile(analysis, track, kind string, data []byte) cdb.AnalysisFile {
+	sum := sha256.Sum256(data)
+	return cdb.AnalysisFile{AnalysisUuid: analysis, Data: data, Kind: kind, Path: new(anlz.DevicePath(track, kind)), Sha256: new(hex.EncodeToString(sum[:]))}
 }
 
 func analysisFiles(ctx context.Context, tx *sql.Tx, analysis string) (map[string][]byte, error) {
@@ -625,10 +649,7 @@ func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error)
 		files = nil
 	}
 	for _, ext := range slices.Sorted(maps.Keys(files)) {
-		sum := sha256.Sum256(files[ext])
-		lib.AnalysisFiles = append(lib.AnalysisFiles, cdb.AnalysisFile{
-			AnalysisUuid: a.Uuid, Data: files[ext], Kind: ext, Path: new(anlz.DevicePath(trackUUID, ext)), Sha256: new(hex.EncodeToString(sum[:])),
-		})
+		lib.AnalysisFiles = append(lib.AnalysisFiles, analysisFile(a.Uuid, trackUUID, ext, files[ext]))
 	}
 	lib.Analyses = []cdb.Analysis{a}
 	return lib, nil
