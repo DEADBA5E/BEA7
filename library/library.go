@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -326,9 +327,10 @@ func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 // ! fill adds to the provider's analysis of the file as it is now only the values, rows and ANLZ tags
 // ! it lacks, or saves a new one when there is none. It never replaces or deselects an analysis of the
 // ! file as it is now: the one it fills or adds becomes the track's current analysis only when the
-// ! track has none of it, and gives the track a tempo and key only where it has none. The provider's
-// ! own analyses of what the file was before it changed are dropped, as save drops them. Completing an
-// ! analysis made without beats takes the version of the run that found them.
+// ! track has none of it, and gives the track a tempo and key only where it has none, or has those of the
+// ! current analysis of what the file was before it changed. The provider's own analyses of that file are
+// ! dropped, as save drops them. Completing an analysis made without beats takes the version of the run
+// ! that found them.
 func fill(ctx context.Context, db *sql.DB, lib cdb.Library, tags map[string][]byte, src Source) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -347,6 +349,10 @@ func fill(ctx context.Context, db *sql.DB, lib cdb.Library, tags map[string][]by
 		err = complete(ctx, tx, target, lib, tags, src)
 	}
 	if err != nil {
+		return errors.Wrap(err, "library")
+	}
+	const stale = `(SELECT %s FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=?1 AND a.selected=1 AND NOT ` + fresh + `)`
+	if _, err := tx.ExecContext(ctx, "UPDATE tracks SET bpm_100=nullif(bpm_100, "+fmt.Sprintf(stale, "a.bpm_100")+`), "key"=nullif("key", `+fmt.Sprintf(stale, `a."key"`)+") WHERE uuid=?1", a.TrackUuid); err != nil {
 		return errors.Wrap(err, "library")
 	}
 	if err := removeStale(ctx, tx, a.TrackUuid, src.Provider); err != nil {

@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -208,20 +209,18 @@ func TestFill(t *testing.T) {
 		wave.Tags.PWV7 = append([]byte(nil), wave.Tags.PWV7...)
 		wave.Tags.PWV7[len(wave.Tags.PWV7)-1] = 8
 		for _, tc := range []struct {
-			name string
-			lose string
 			args []any
+			lose string
+			name string
 		}{
-			{"tag", "UPDATE analysis_files SET data=? WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{anlz.Files(map[string][]byte{"PWV7": was["2EX"]["PWV7"]})["2EX"], a.Uuid}},
-			{"file", "DELETE FROM analysis_files WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{a.Uuid}},
+			{args: []any{anlz.Files(map[string][]byte{"PWV7": was["2EX"]["PWV7"]})["2EX"], a.Uuid}, lose: "UPDATE analysis_files SET data=? WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", name: "tag"},
+			{args: []any{a.Uuid}, lose: "DELETE FROM analysis_files WHERE kind='2EX' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", name: "file"},
 		} {
-			for _, q := range []struct {
-				sql  string
-				args []any
-			}{{tc.lose, tc.args}, {"DELETE FROM waveforms WHERE kind='PWV6' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", []any{a.Uuid}}} {
-				if _, err := db.ExecContext(ctx, q.sql, q.args...); err != nil {
-					t.Fatal(err)
-				}
+			if _, err := db.ExecContext(ctx, tc.lose, tc.args...); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(ctx, "DELETE FROM waveforms WHERE kind='PWV6' AND analysis_uuid=(SELECT uuid FROM analyses WHERE track_uuid=?)", a.Uuid); err != nil {
+				t.Fatal(err)
 			}
 			fillOne(t, db, a.Uuid, wave, without)
 			got := files(t)
@@ -515,6 +514,83 @@ func TestFillFile(t *testing.T) {
 		}
 		if len(waves) == 0 || !slices.EqualFunc(lib.Waveforms, waves, func(x, y cdb.Waveform) bool { return *x.Kind == *y.Kind && bytes.Equal(x.Data, y.Data) }) {
 			t.Error("waveforms differ from the changed file's")
+		}
+	})
+}
+
+func deref[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func TestFillTempo(t *testing.T) {
+	defer func(f func(context.Context, string, analyze.Options) (*analyze.Result, error)) { analyzeFile = f }(analyzeFile)
+	slower := result()
+	slower.BPM, slower.Key = 9000, &analyze.Key{Code: 5}
+	slowerKey, _ := cdb.KeyFromRekordboxCode(5)
+	t.Run("changed-file", func(t *testing.T) {
+		for _, tc := range []struct {
+			key   *string
+			name  string
+			next  *analyze.Result
+			own   bool
+			tempo *int64
+		}{
+			{key: &slowerKey, name: "replaced", next: slower, tempo: new(int64(9000))},
+			{name: "without-beats", next: partial()},
+			{key: new("1A"), name: "own", next: slower, own: true, tempo: new(int64(6300))},
+		} {
+			func() {
+				root, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				file := filepath.Join(root, "a.flac")
+				encodeFLAC(t, file, 0.1, 220)
+				db, err := cdb.Open(t.Context(), filepath.Join(root, "main.cdb"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer db.Close()
+				run := func(r *analyze.Result) {
+					t.Helper()
+					if _, err := folder.Sync(t.Context(), db, root); err != nil {
+						t.Fatal(err)
+					}
+					analyzeFile = func(context.Context, string, analyze.Options) (*analyze.Result, error) { return r, nil }
+					if err := Analyze(t.Context(), db, root, Options{Analyze: analyze.Options{NoBeats: true}, Fill: true}, func(o Outcome) {
+						if o.Err != nil {
+							t.Error(o.Err)
+						}
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				run(result())
+				if tc.own {
+					if _, err := db.ExecContext(t.Context(), `UPDATE tracks SET bpm_100=6300, "key"='1A'`); err != nil {
+						t.Fatal(err)
+					}
+				}
+				time.Sleep(2 * time.Millisecond)
+				later := time.Now().Add(time.Hour)
+				if err := os.Chtimes(file, later, later); err != nil {
+					t.Fatal(err)
+				}
+				run(tc.next)
+				lib, err := cdb.Load(t.Context(), db)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(lib.Analyses) != 1 {
+					t.Fatalf("%s: %d analyses, want the changed file's only", tc.name, len(lib.Analyses))
+				}
+				if tr := lib.Tracks[0]; !reflect.DeepEqual(tr.Bpm100, tc.tempo) || !reflect.DeepEqual(tr.Key, tc.key) {
+					t.Errorf("%s: tempo %v and key %v, want %v and %v", tc.name, deref(tr.Bpm100), deref(tr.Key), deref(tc.tempo), deref(tc.key))
+				}
+			}()
 		}
 	})
 }
