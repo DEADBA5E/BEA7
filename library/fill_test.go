@@ -11,8 +11,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/folder"
 	"github.com/cockroachdb/errors"
 	mflac "github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/frame"
@@ -354,6 +356,62 @@ func TestAnalyzeCrash(t *testing.T) {
 		}
 		if left := missing(t, db, false); !slices.Equal(left, []string{"b.flac"}) {
 			t.Errorf("missing %v, want only the crashed track", left)
+		}
+	})
+}
+
+func TestFillFile(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "a.flac")
+	encodeFLAC(t, file, 0.5, 220)
+	db, err := cdb.Open(t.Context(), filepath.Join(root, "main.cdb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	o := Options{Analyze: analyze.Options{NoBeats: true}, Fill: true}
+	run := func(t *testing.T) {
+		t.Helper()
+		if _, err := folder.Sync(t.Context(), db, root); err != nil {
+			t.Fatal(err)
+		}
+		if err := Analyze(t.Context(), db, root, o, func(r Outcome) {
+			if r.Err != nil {
+				t.Errorf("%s: %v", r.Track.Path, r.Err)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("replaced", func(t *testing.T) {
+		run(t)
+		time.Sleep(2 * time.Millisecond)
+		encodeFLAC(t, file, 0.5, 880)
+		later := time.Now().Add(time.Hour)
+		if err := os.Chtimes(file, later, later); err != nil {
+			t.Fatal(err)
+		}
+		run(t)
+		want, err := analyze.File(t.Context(), file, o.Analyze)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lib, err := cdb.Load(t.Context(), db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(lib.Analyses) != 1 || lib.Analyses[0].Selected != 1 {
+			t.Fatalf("analyses %+v, want only the new one, current", lib.Analyses)
+		}
+		waves, err := waveforms(lib.Analyses[0].Uuid, Provider, tagMap(want.Tags))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(waves) == 0 || !slices.EqualFunc(lib.Waveforms, waves, func(x, y cdb.Waveform) bool { return *x.Kind == *y.Kind && bytes.Equal(x.Data, y.Data) }) {
+			t.Error("waveforms differ from the changed file's")
 		}
 	})
 }

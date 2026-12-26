@@ -319,10 +319,11 @@ func save(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 }
 
 // ! fill adds to the provider's analysis of the file as it is now only the values and rows it lacks, or
-// ! saves a new one when there is none. It never replaces or deselects an analysis: the one it fills
-// ! or adds becomes the track's current analysis only when the track has none, and gives the track a
-// ! tempo and key only where it has none. Completing an analysis made without beats takes the
-// ! version of the run that found them.
+// ! saves a new one when there is none. It never replaces or deselects an analysis of the file as it
+// ! is now: the one it fills or adds becomes the track's current analysis only when the track has none
+// ! of it, and gives the track a tempo and key only where it has none. The provider's own analyses of
+// ! what the file was before it changed are dropped, as save drops them. Completing an analysis made
+// ! without beats takes the version of the run that found them.
 func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -343,7 +344,11 @@ func fill(ctx context.Context, db *sql.DB, lib cdb.Library, src Source) error {
 	if err != nil {
 		return errors.Wrap(err, "library")
 	}
+	if err := removeStale(ctx, tx, a.TrackUuid, src.Provider); err != nil {
+		return err
+	}
 	for _, q := range []string{
+		`UPDATE analyses SET selected=0 WHERE track_uuid=?1 AND selected=1 AND uuid IN (SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=?1 AND NOT ` + fresh + `)`,
 		`UPDATE analyses SET selected=1 WHERE uuid=?2 AND NOT EXISTS (SELECT 1 FROM analyses WHERE track_uuid=?1 AND selected=1)`,
 		`UPDATE tracks SET bpm_100=coalesce(tracks.bpm_100, a.bpm_100), "key"=coalesce(tracks."key", a."key") FROM analyses a WHERE tracks.uuid=?1 AND a.uuid=?2 AND a.selected=1`,
 	} {
@@ -491,14 +496,24 @@ func use(ctx context.Context, tx *sql.Tx, track, analysis string) error {
 
 // ! Analyses without a version were imported from a device, not made here, and may hold the user's own cues.
 func remove(ctx context.Context, tx *sql.Tx, track, provider string) error {
-	const where = " WHERE track_uuid=? AND provider=? AND version IS NOT NULL"
-	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE analysis_uuid IN (SELECT uuid FROM analyses"+where+")", track, provider); err != nil {
+	return drop(ctx, tx, "SELECT uuid FROM analyses WHERE track_uuid=?1 AND provider=?2 AND version IS NOT NULL", track, provider)
+}
+
+func removeStale(ctx context.Context, tx *sql.Tx, track, provider string) error {
+	return drop(ctx, tx, "SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid=a.track_uuid WHERE t.uuid=?1 AND a.provider=?2 AND NOT "+fresh, track, provider)
+}
+
+func drop(ctx context.Context, tx *sql.Tx, analyses string, args ...any) error {
+	for _, table := range []string{"analysis_files", "beats", "cues", "phrases", "vbr_info", "waveforms", "analyses"} {
+		column := "analysis_uuid"
+		if table == "analyses" {
+			column = "uuid"
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE "+column+" IN ("+analyses+")", args...); err != nil {
 			return errors.Wrap(err, "library")
 		}
 	}
-	_, err := tx.ExecContext(ctx, "DELETE FROM analyses"+where, track, provider)
-	return errors.Wrap(err, "library")
+	return nil
 }
 
 func ToCDB(trackUUID string, r *analyze.Result, src Source) (cdb.Library, error) {
