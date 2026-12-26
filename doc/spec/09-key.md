@@ -228,8 +228,8 @@ the PQTZ list (beat in bar, BPM×100, ms) and BPM×100 the result BPM. `Result.K
 * Only 44.1 and 48 kHz (libm tables) and the dec-8 path are implemented; 88.2/96/176.4/192 kHz
   need dec 16/32 kernels and tables. The sample-rate converter in front of the reader (rbxfrm SRC)
   is not implemented.
-* `pcm.DecodeFile` reads MP3 and FLAC only; M4A goes through `engines/go/audio/m4a` and the analysis
-  driver, WAV/AIFF/ALAC have no reader yet.
+* `pcm.DecodeFile` reads MP3 and FLAC only; M4A (AAC and ALAC) goes through `engines/go/audio/m4a`
+  and the analysis driver, WAV/AIFF have no reader yet.
 * Mono sources: the feed takes L only (`getChannelNum() == 2` gate, 0x100153788) [V statically];
   no mono file in the test sets, so the end-to-end path is untested.
 * Cloud-downloaded keys (networkAnalyze6.db AnalyzeStatus 1) are another machine's result and need

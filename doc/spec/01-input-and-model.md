@@ -148,7 +148,8 @@ Constant-tempo mode (`hendou=0`): exactly one model8 call on the 60 s window, no
   `f2dsp::c_src` Kaiser, `Float2_SamplingFunctionSRC.cpp`): bit-exact port in `engines/go/audio/resample`, see
   13-aac.md §6. Which reader is resampled (the CBeatAnalyzeThread reader vs madmom's): 13-aac.md §7.
 * FLAC: `engines/go/audio/flac` (FileReadFlac). M4A/MP4 AAC: `engines/go/audio/m4a` (FileReadMp4), 13-aac.md.
-  WAV/AIFF/ALAC/.aac: not traced.
+  ALAC: `engines/go/audio/alac` through `engines/go/audio/m4a`, reader not traced (13-aac.md §1).
+  WAV/AIFF/.aac: not traced.
 
 ## 6. Self-check (`Spoon_-_05_-_Revenge.mp3`, 44.1 kHz stereo, 5662 frames incl. Xing)
 
@@ -180,7 +181,7 @@ hendou=0 (offset 0 assumed): 2 646 000 samples → (6001, 2) — model8.
    (4 of 16 Wired files, at most about 1150 samples). Which one matches the app is unverified, and it does not
    matter for beats.
 5. `checkContinuousMpegSync` return codes (1 = retry at +1, 2 = abort) only approximated.
-6. ~~SRC path~~ (13-aac.md §6) and WAV/AIFF/ALAC/.aac readers unimplemented.
+6. ~~SRC path~~ (13-aac.md §6) and WAV/AIFF/.aac readers unimplemented; the ALAC reader is untraced.
 
 ## 8. Model files and tables (`assets`)
 
