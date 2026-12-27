@@ -126,7 +126,11 @@ func (e *Engine) File(ctx context.Context, path string, o Options) (*Result, err
 	if err != nil {
 		return nil, err
 	}
-	return e.Analyze(ctx, path, d, o)
+	r, err := e.Analyze(ctx, path, d, o)
+	if o.NoBeats {
+		d.release()
+	}
+	return r, err
 }
 
 func (e *Engine) Analyze(ctx context.Context, path string, d *Decoded, o Options) (*Result, error) {

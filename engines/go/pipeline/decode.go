@@ -2,12 +2,14 @@ package pipeline
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/cockroachdb/errors"
 	mflac "github.com/mewkiz/flac"
 
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/bufpool"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/flac"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/m4a"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/mp3"
@@ -31,6 +33,19 @@ type Decoded struct {
 
 	fedL, fedR []float32
 	fedOnce    sync.Once
+}
+
+// ! release hands the decoded and fed channels to the next track's decode; d is empty afterwards. Each
+// ! buffer goes back once, however the channels alias each other.
+func (d *Decoded) release() {
+	var bufs [][]float32
+	for _, b := range [][]float32{d.fedL, d.fedR, d.Legacy.L, d.Legacy.R, d.ML.L, d.ML.R} {
+		if len(b) > 0 && !slices.ContainsFunc(bufs, func(o []float32) bool { return &o[0] == &b[0] }) {
+			bufs = append(bufs, b)
+		}
+	}
+	d.fedL, d.fedR, d.Legacy, d.ML = nil, nil, PCM{}, PCM{}
+	bufpool.PutF32(bufs...)
 }
 
 func (d *Decoded) Fed() (L, R []float32) {

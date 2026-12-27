@@ -5,6 +5,8 @@ import (
 	"sort"
 
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/bufpool"
 )
 
 // ! Fields named aN/bN/cN/fN are FileReadMp3 object offsets +0xN (doc/spec/08-mpg123.md §0).
@@ -196,7 +198,7 @@ func Decode(d []byte, newDecoder NewDecoder) (*Decoded, error) {
 		return nil, err
 	}
 	total := r.total
-	L, R := make([]float32, total), make([]float32, total)
+	L, R := bufpool.GetF32(total), bufpool.GetF32(total)
 	const block = 512
 	for p := 0; p < total; p += block {
 		e := min(p+block, total)
