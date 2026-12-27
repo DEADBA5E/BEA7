@@ -1592,6 +1592,11 @@ github.com/DEADBA5E/DEADBEA7/engines/go/waveform
       206113548
       76160460
       synthetic-48000
+  TestLanes
+    kernels
+      cascade
+      pair
+      pairs
   TestMonoParts
     color
     dots

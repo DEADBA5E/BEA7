@@ -251,8 +251,8 @@ digest and hand-picked bits on every platform (`TestLibm`).
 ## 9. Go
 
 `colorAt(in, readerSR, r)` builds the creator (§2), runs the three sections concurrently over the
-blocks (inside each, independent filter chains run concurrently, two chained filters share one
-loop with a one-sample skew), then §4–§7 sequentially. `color(in, r)` currently passes `in.SR`
+blocks (inside each, the filters run in lockstep, several to a loop, a chained filter taking the output
+of the one before it for the same sample; `lanes_gen.go`), then §4–§7 sequentially. `color(in, r)` currently passes `in.SR`
 as the reader rate, which is wrong only for the HE-AAC case of §1; the pipeline must provide
 the reader rate (an `Input` field) for those files.
 

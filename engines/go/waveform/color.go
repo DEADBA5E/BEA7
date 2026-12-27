@@ -175,7 +175,7 @@ func fcvtpu32(x float64) uint32 {
 }
 
 type section struct {
-	bufs    [6][]float64
+	bufs    [5][]float64
 	c       *creator
 	filters []biquad
 	out     []int16
@@ -237,23 +237,18 @@ func mix(dst []float64, L, R []float32) {
 
 //go:generate go run ./gen
 
-// ! readWaveData's BandPassFilter::Operate calls; filters that don't feed each other run in lockstep in one loop
-// ! (buf1 is the app's scratch buffer and ends up holding the last filter written to it, buf5 is extra scratch).
+// ! readWaveData's BandPassFilter::Operate calls, as lockstep kernels. Only the outputs entry reads are stored.
 func (s *section) filter(n int) {
 	b := func(i int) []float64 { return s.bufs[i][:n] }
 	f := s.filters
 	switch s.stride {
 	case 6:
-		lanes4s(&f[0], &f[1], &f[3], &f[7], b(0), b(1), b(2), b(5), b(4))
-		lanes3(&f[2], &f[4], &f[8], b(2), b(2), b(5), b(5), b(4), b(4))
-		lanes1(&f[5], b(5), b(3))
-		lanes1(&f[6], b(3), b(3))
+		lanesPairs(&f[0], &f[1], &f[2], &f[7], &f[8], b(0), b(1), b(2), b(4))
+		lanesCascade(&f[3], &f[4], &f[5], &f[6], b(0), b(3))
 	case 5:
-		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
-		lanes1(&f[2], b(3), b(3))
+		lanesPair(&f[0], &f[3], &f[1], &f[2], b(0), b(2), b(4), b(3))
 	default:
-		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
-		lanes2(&f[4], &f[2], b(4), b(4), b(3), b(3))
+		lanesPairs(&f[0], &f[1], &f[2], &f[3], &f[4], b(0), b(2), b(3), b(4))
 	}
 }
 
