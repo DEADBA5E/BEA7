@@ -14,38 +14,6 @@ type iirStage struct {
 	x1, x2, y1, y2     float64
 }
 
-func (q *iirStage) step(x float64) float64 {
-	t := float64(x * q.b0)
-	t = fp.FMA(q.x1, q.b1, t)
-	t = fp.FMA(q.x2, q.b2, t)
-	u := float64(q.y1 * q.a1)
-	u = fp.FMA(q.y2, q.a2, u)
-	y := t - u
-	q.x2, q.x1, q.y2, q.y1 = q.x1, x, q.y1, y
-	return y
-}
-
-// ! IirPassFilter::operate @101146e30: binary64 stages, binary32 in and out, then |·| as every caller does.
-type cascade []iirStage
-
-func (c cascade) absRun2(in, out []float32) {
-	p, q := c[0], c[1]
-	out = out[:len(in)]
-	for i, x := range in {
-		out[i] = float32(math.Abs(float64(float32(q.step(p.step(float64(x)))))))
-	}
-	c[0], c[1] = p, q
-}
-
-func (c cascade) absRun4(in, out []float32) {
-	p, q, u, v := c[0], c[1], c[2], c[3]
-	out = out[:len(in)]
-	for i, x := range in {
-		out[i] = float32(math.Abs(float64(float32(v.step(u.step(q.step(p.step(float64(x)))))))))
-	}
-	c[0], c[1], c[2], c[3] = p, q, u, v
-}
-
 // ! createLowPathFilter @101146950
 func lowPass(fc, fs, q float64) iirStage {
 	s, c := fp.Sincos(uba.Omega(fc, fs))
@@ -75,11 +43,12 @@ func bandPassQ(fc, fs, q float64) iirStage {
 		b0: float64(alpha * inv), b2: float64(-alpha * inv)}
 }
 
-// ! LoudViewMaker's own band-pass, BeatSensor bands 2 and 3 (doc/spec/05-ba2-frontend.md §5.2): low, mid, high.
-func monoFilters(sr int) [3]func(in, out []float32) {
+// ! LoudViewMaker's own band-pass, BeatSensor bands 2 and 3 (doc/spec/05-ba2-frontend.md §5.2): two band-pass
+// ! stages for low, high-pass, low-pass, high-pass, low-pass for mid, two high-pass stages for high. monoBands runs
+// ! them as IirPassFilter::operate @101146e30 does: binary64 stages, binary32 in and out, then |·| as every caller does.
+func monoBank(sr int) [8]iirStage {
 	fs := float64(float32(sr))
 	hp283, lp7900, hp7900 := highPass(283, fs, qButter), lowPass(7900, fs, qButter), highPass(7900, fs, qButter)
 	bp := bandPassQ(150, fs, float64(float32(0.9)))
-	return [3]func(in, out []float32){cascade{bp, bp}.absRun2, cascade{hp283, lp7900, hp283, lp7900}.absRun4,
-		cascade{hp7900, hp7900}.absRun2}
+	return [8]iirStage{bp, bp, hp283, lp7900, hp283, lp7900, hp7900, hp7900}
 }

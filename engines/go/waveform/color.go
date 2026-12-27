@@ -14,7 +14,6 @@ const (
 	fltMin   = 0x1p-126
 	mixScale = 0x3f00002000400080
 	mixTie   = 0x3f50624dd2f1a9fc
-	tinyBits = 0x0df0000000000000 << 1
 	wholeLen = 1200
 )
 
@@ -102,7 +101,10 @@ func c32(d float64) float32 {
 
 func f64(b uint64) float64 { return math.Float64frombits(b) }
 
-func tiny(v float64) bool { return math.Float64bits(v)<<1-1 < tinyBits-1 }
+func tiny(v float64) bool {
+	a := math.Abs(v)
+	return a < 0x1p-800 && a != 0
+}
 
 // ! Direct form I with the app's FMADD order. Its analysis threads run with FPCR.FZ = 1, so state that decays
 // ! towards zero is flushed: within two samples of an input or output below 2^-800 every operation is flushed,
@@ -124,80 +126,6 @@ func (f *biquad) step(x float64) float64 {
 	}
 	f.x2, f.x1, f.y2, f.y1 = f.x1, x, f.y1, y
 	return y
-}
-
-type lane struct {
-	a1, a2, b0, b1, b2 float64
-	x1, x2, y1, y2     float64
-}
-
-func (f *biquad) lane() lane {
-	return lane{a1: f.a1, a2: f.a2, b0: f.b0, b1: f.b1, b2: f.b2, x1: f.x1, x2: f.x2, y1: f.y1, y2: f.y2}
-}
-
-func (f *biquad) store(l *lane) { f.x1, f.x2, f.y1, f.y2 = l.x1, l.x2, l.y1, l.y2 }
-
-// ! out = b(a(in)), the two recursions interleaved with a one-sample skew so that they overlap.
-func chain(a, b *biquad, in, out []float64) {
-	if len(in) == 0 {
-		return
-	}
-	prev := a.step(in[0])
-	la, lb := a.lane(), b.lane()
-	ageA, ageB := a.age, b.age
-	for i := 1; i < len(in); i++ {
-		x := in[i]
-		if ageA < 2 || ageB < 2 || tiny(x) || tiny(prev) {
-			a.store(&la)
-			b.store(&lb)
-			a.age, b.age = ageA, ageB
-			out[i-1] = b.step(prev)
-			prev = a.step(x)
-			la, lb = a.lane(), b.lane()
-			ageA, ageB = a.age, b.age
-			continue
-		}
-		ya := fp.FMA(la.x2, la.b2, fp.FMA(la.x1, la.b1, float64(x*la.b0))) - fp.FMA(la.y2, la.a2, float64(la.y1*la.a1))
-		yb := fp.FMA(lb.x2, lb.b2, fp.FMA(lb.x1, lb.b1, float64(prev*lb.b0))) - fp.FMA(lb.y2, lb.a2, float64(lb.y1*lb.a1))
-		la.x2, la.x1, la.y2, la.y1 = la.x1, x, la.y1, ya
-		lb.x2, lb.x1, lb.y2, lb.y1 = lb.x1, prev, lb.y1, yb
-		ageA++
-		ageB++
-		if tiny(ya) {
-			ageA = 0
-		}
-		if tiny(yb) {
-			ageB = 0
-		}
-		out[i-1], prev = yb, ya
-	}
-	a.store(&la)
-	b.store(&lb)
-	a.age, b.age = min(ageA, 3), min(ageB, 3)
-	out[len(in)-1] = b.step(prev)
-}
-
-func (f *biquad) run(in, out []float64) {
-	l := f.lane()
-	age := f.age
-	for i, x := range in {
-		if age < 2 || tiny(x) {
-			f.store(&l)
-			f.age = age
-			out[i] = f.step(x)
-			l, age = f.lane(), f.age
-			continue
-		}
-		y := fp.FMA(l.x2, l.b2, fp.FMA(l.x1, l.b1, float64(x*l.b0))) - fp.FMA(l.y2, l.a2, float64(l.y1*l.a1))
-		l.x2, l.x1, l.y2, l.y1 = l.x1, x, l.y1, y
-		age++
-		if tiny(y) {
-			age = 0
-		}
-		out[i] = y
-	}
-	f.store(&l)
-	f.age = min(age, 3)
 }
 
 type creator struct {
@@ -307,28 +235,26 @@ func mix(dst []float64, L, R []float32) {
 	}
 }
 
-// ! readWaveData's BandPassFilter::Operate calls; independent chains run concurrently (buf1 is the app's
-// ! scratch buffer and ends up holding the last filter written to it, buf5 is extra scratch).
+//go:generate go run ./gen
+
+// ! readWaveData's BandPassFilter::Operate calls; filters that don't feed each other run in lockstep in one loop
+// ! (buf1 is the app's scratch buffer and ends up holding the last filter written to it, buf5 is extra scratch).
 func (s *section) filter(n int) {
 	b := func(i int) []float64 { return s.bufs[i][:n] }
 	f := s.filters
-	var wg sync.WaitGroup
 	switch s.stride {
 	case 6:
-		wg.Go(func() { chain(&f[1], &f[2], b(0), b(2)) })
-		wg.Go(func() { chain(&f[3], &f[4], b(0), b(5)); chain(&f[5], &f[6], b(5), b(3)) })
-		wg.Go(func() { chain(&f[7], &f[8], b(0), b(4)) })
-		f[0].run(b(0), b(1))
+		lanes4s(&f[0], &f[1], &f[3], &f[7], b(0), b(1), b(2), b(5), b(4))
+		lanes3(&f[2], &f[4], &f[8], b(2), b(2), b(5), b(5), b(4), b(4))
+		lanes1(&f[5], b(5), b(3))
+		lanes1(&f[6], b(3), b(3))
 	case 5:
-		wg.Go(func() { f[0].run(b(0), b(2)) })
-		wg.Go(func() { f[3].run(b(0), b(4)) })
-		chain(&f[1], &f[2], b(0), b(3))
+		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
+		lanes1(&f[2], b(3), b(3))
 	default:
-		wg.Go(func() { f[0].run(b(0), b(2)) })
-		wg.Go(func() { chain(&f[3], &f[4], b(0), b(4)) })
-		chain(&f[1], &f[2], b(0), b(3))
+		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
+		lanes2(&f[4], &f[2], b(4), b(4), b(3), b(3))
 	}
-	wg.Wait()
 }
 
 func sat16(x float64) int16 {
@@ -348,12 +274,18 @@ func clip16(x float64) int16 {
 	return math.MaxInt16
 }
 
+// ! The maximum doesn't depend on the order, so four accumulators give the same result as one.
 func absMax(v []float64) float64 {
-	m := 0.0
-	for _, x := range v {
-		m = maxAbs(m, x)
+	var m0, m1, m2, m3 float64
+	i := 0
+	for ; i+4 <= len(v); i += 4 {
+		w := v[i : i+4 : i+4]
+		m0, m1, m2, m3 = maxAbs(m0, w[0]), maxAbs(m1, w[1]), maxAbs(m2, w[2]), maxAbs(m3, w[3])
 	}
-	return m
+	for ; i < len(v); i++ {
+		m0 = maxAbs(m0, v[i])
+	}
+	return maxAbs(maxAbs(m0, m1), maxAbs(m2, m3))
 }
 
 func (s *section) entry(e []int16, start, count int) {
