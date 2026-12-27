@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 
 	"github.com/DEADBA5E/DEADBEA7/assets"
 )

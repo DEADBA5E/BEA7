@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
+	cdb "github.com/DEADBA5E/CDB/v2"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/library"

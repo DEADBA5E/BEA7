@@ -4,13 +4,14 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
@@ -124,12 +125,11 @@ func engineOf(provider string, imported bool) string {
 func parts(ctx context.Context, db cdb.DBTX, analysis string) (map[string]string, error) {
 	out := map[string]string{}
 	for name, query := range map[string]string{
-		"beats":     "SELECT beats_json FROM beats WHERE analysis_uuid=?",
-		"cues":      "SELECT hot_cue, time_ms FROM cues WHERE analysis_uuid=? ORDER BY cue_index",
-		"files":     "SELECT kind, data FROM analysis_files WHERE analysis_uuid=? ORDER BY kind",
-		"loudness":  "SELECT gain, lufs, peak FROM analyses WHERE uuid=?",
-		"phrases":   "SELECT beat, kind_code, mood_code, variant_1, variant_2, variant_3 FROM phrases WHERE analysis_uuid=? ORDER BY phrase_index",
-		"waveforms": "SELECT kind, data FROM waveforms WHERE analysis_uuid=? ORDER BY kind",
+		"beats":    "SELECT beats_json FROM beats WHERE analysis_uuid=?",
+		"cues":     "SELECT hot_cue, time_ms FROM cues WHERE analysis_uuid=? ORDER BY cue_index",
+		"files":    "SELECT kind, data FROM analysis_files WHERE analysis_uuid=? ORDER BY kind",
+		"loudness": "SELECT gain, lufs, peak FROM analyses WHERE uuid=?",
+		"phrases":  "SELECT beat, kind_code, mood_code, variant_1, variant_2, variant_3 FROM phrases WHERE analysis_uuid=? ORDER BY phrase_index",
 	} {
 		sum, err := digest(ctx, db, query, analysis)
 		if err != nil {
@@ -137,7 +137,37 @@ func parts(ctx context.Context, db cdb.DBTX, analysis string) (map[string]string
 		}
 		out[name] = sum
 	}
+	sum, err := waveformDigest(ctx, db, analysis)
+	if err != nil {
+		return nil, errors.Wrap(err, "library: compare waveforms")
+	}
+	out["waveforms"] = sum
 	return out, nil
+}
+
+// ! waveformDigest is empty when a row can't be unpacked.
+func waveformDigest(ctx context.Context, db cdb.DBTX, analysis string) (string, error) {
+	rows, err := db.QueryContext(ctx, "SELECT kind, data, data_packed, entry_bytes, entry_count FROM waveforms WHERE analysis_uuid=? ORDER BY kind", analysis)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	h := sha256.New()
+	for rows.Next() {
+		var kind sql.NullString
+		var data, packed []byte
+		var entryBytes, entryCount *int64
+		if err := rows.Scan(&kind, &data, &packed, &entryBytes, &entryCount); err != nil {
+			return "", err
+		}
+		entries, err := cdb.UnpackWaveform(data, packed, entryBytes, entryCount)
+		if err != nil {
+			return "", nil
+		}
+		fmt.Fprintf(h, "%q %d ", kind.String, len(entries))
+		h.Write(entries)
+	}
+	return string(h.Sum(nil)), rows.Err()
 }
 
 func digest(ctx context.Context, db cdb.DBTX, query, analysis string) (string, error) {
@@ -176,7 +206,7 @@ func (f Finding) SameBPM(g Finding) bool { return abs(f.BPM-g.BPM) <= 1 }
 func abs(v float64) float64 { return max(v, -v) }
 
 // ! Differences names the parts of two analyses that aren't exactly the same: tempo and key, and the rest for the
-// ! go and rekordbox engines.
+// ! go and rekordbox engines. A part either of them can't read is never the same.
 func (f Finding) Differences(g Finding) []string {
 	var out []string
 	if f.BPM != g.BPM {
@@ -186,7 +216,10 @@ func (f Finding) Differences(g Finding) []string {
 		out = append(out, "key")
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.parts)) {
-		if f.parts[name] != g.parts[name] {
+		switch {
+		case f.parts[name] == "" || g.parts[name] == "":
+			out = append(out, "unreadable "+name)
+		case f.parts[name] != g.parts[name]:
 			out = append(out, name)
 		}
 	}

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"sync"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 	"golang.org/x/sync/semaphore"
 

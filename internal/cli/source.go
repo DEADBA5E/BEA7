@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/library"
