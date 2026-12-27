@@ -13,6 +13,7 @@ import (
 
 	"github.com/DEADBA5E/CDB/cli"
 	"github.com/DEADBA5E/CDB/source"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
@@ -31,6 +32,7 @@ func (a app) analyze() cli.Command {
 	fill := fl.Bool("fill", false, "only add what is missing, never replacing or deselecting an analysis")
 	force := fl.Bool("force", false, "analyze again, even if nothing changed")
 	asJSON := fl.Bool("json", false, "analyze and print each result as JSON instead of saving it")
+	migrate := fl.Bool("migrate", false, "upgrade a library of an older CDB version before saving to it")
 	noBeats := fl.Bool("without-beats", false, "only measure loudness and draw waveforms, as without the weights")
 	jobs := fl.Int("jobs", 0, "N|tracks to analyze at once; default $"+EnvJobs+", or as many as the cores and free memory allow")
 	return cli.Command{
@@ -54,7 +56,9 @@ as with -fill; a later run with the weights adds the rest.
 
 Several tracks are analyzed at once, as many as the cores and half the free memory allow,
 and fewer long mixes, which take more memory. -jobs or $DEADBEA7_JOBS sets how many, and
-GOMEMLIMIT how much memory to use.`,
+GOMEMLIMIT how much memory to use.
+
+A .cdb of an older CDB version is left as it is: run "cdb migrate" on it, or use -migrate.`,
 		Args:  "[SRC...]",
 		Flags: fl,
 		Run: func(ctx context.Context, args []string) error {
@@ -63,6 +67,9 @@ GOMEMLIMIT how much memory to use.`,
 			}
 			if *force && (*fill || *noBeats) {
 				return cli.UsageError("analyze: -force replaces analyses; -fill and -without-beats never do")
+			}
+			if *asJSON && *migrate {
+				return cli.UsageError("analyze: -json saves nothing, so it takes no -migrate")
 			}
 			if !*noBeats && slices.Contains(engines, analyze.Go) && errors.Is(weights(), assets.ErrNoAssets) {
 				if *force {
@@ -87,13 +94,13 @@ GOMEMLIMIT how much memory to use.`,
 				o.Backend, o.NoBeats = engines[0], *noBeats && engines[0] == analyze.Go
 				return a.print(ctx, args, o, l.jobs)
 			}
-			return a.save(ctx, args, engines, library.Options{Analyze: o, Fill: *fill, Force: *force, Jobs: l.jobs, Memory: l.memory}, *noBeats)
+			return a.save(ctx, args, engines, library.Options{Analyze: o, Fill: *fill, Force: *force, Jobs: l.jobs, Memory: l.memory}, *noBeats, *migrate)
 		},
 		Summary: "Analyze what is new or changed",
 	}
 }
 
-func (a app) save(ctx context.Context, args []string, engines engineList, o library.Options, noBeats bool) error {
+func (a app) save(ctx context.Context, args []string, engines engineList, o library.Options, noBeats, migrate bool) error {
 	targets, err := source.Resolve(ctx, args)
 	if err != nil {
 		return err
@@ -103,6 +110,11 @@ func (a app) save(ctx context.Context, args []string, engines engineList, o libr
 	}
 	var failed int
 	for _, t := range targets {
+		if migrate && t.Exists {
+			if err := cdb.Migrate(ctx, t.Library); err != nil {
+				return err
+			}
+		}
 		n, err := a.saveTarget(ctx, t, engines, o, noBeats)
 		if err != nil {
 			return err
@@ -118,7 +130,7 @@ func (a app) save(ctx context.Context, args []string, engines engineList, o libr
 func (a app) saveTarget(ctx context.Context, t source.Source, engines engineList, o library.Options, noBeats bool) (failed int, err error) {
 	db, changes, err := t.Sync(ctx)
 	if err != nil {
-		return 0, err
+		return 0, outdated(ctx, t.Library, err)
 	}
 	defer db.Close()
 	for _, err := range changes.Skipped {

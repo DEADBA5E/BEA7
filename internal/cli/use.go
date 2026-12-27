@@ -29,7 +29,7 @@ ml, or imported for the analysis that came with a device import. Nothing is anal
 			for _, t := range targets {
 				db, err := t.Open(ctx)
 				if err != nil {
-					return err
+					return outdated(ctx, t.Library, err)
 				}
 				n, without, err := library.Use(ctx, db, library.ProviderOf(analyze.Backend(args[0])), args[0] == library.Imported, t.Scopes)
 				if err := errors.CombineErrors(err, db.Close()); err != nil {

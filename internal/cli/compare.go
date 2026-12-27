@@ -33,7 +33,7 @@ go and rekordbox aren't identical; * marks the current result.`,
 				return err
 			}
 			for _, t := range targets {
-				db, err := t.Open(ctx)
+				db, err := openRead(ctx, t)
 				if err != nil {
 					return err
 				}
