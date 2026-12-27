@@ -1608,6 +1608,10 @@ github.com/DEADBA5E/DEADBEA7/engines/go/waveform
     sum
     tan
     vdevide
+  TestPeakRuns
+    detectors
+      bursts
+      decay-start
 github.com/DEADBA5E/DEADBEA7/engines/go/waveform_test
   TestColorLibrary [slow]
     fullh

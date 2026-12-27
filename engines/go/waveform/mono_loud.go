@@ -20,6 +20,8 @@ var (
 	floorPDd = math.Float64frombits(0x3f847ae147ae147b)
 	kSnare   = math.Float32frombits(0x3f28f5c3)
 	longK    = math.Float64frombits(0x3ffb6c8b43958106)
+	min900   = math.Nextafter32(floor900, 1000)
+	minPD    = math.Nextafter32(floorPD, 1)
 )
 
 // ! LoudViewMaker::peak (0x18 bytes): PeakDetect's level at +0, PeakDetect900's at +4, two sample counts.
@@ -115,8 +117,22 @@ func newLoudMaker(sr, total int) *loudMaker {
 	return m
 }
 
-func (m *loudMaker) lastSample(n, j int64, d *detector) bool {
-	return (m.blk == n && d.blocks*n+j == m.total-1) || (m.blk > n && d.blocks*m.blk+j == m.total-1)
+// ! The index in a block of the track's last sample, when it is there.
+func (m *loudMaker) lastSample(d *detector) int64 { return m.total - 1 - d.blocks*m.blk }
+
+// ! The number of leading samples of x below thr.
+func below(x []float32, thr float32) int64 {
+	i := 0
+	for ; i+8 <= len(x); i += 8 {
+		w := (*[8]float32)(x[i:])
+		if max(w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]) >= thr {
+			break
+		}
+	}
+	for i < len(x) && x[i] < thr {
+		i++
+	}
+	return int64(i)
 }
 
 // ! PeakDetect @10119f368
@@ -134,7 +150,40 @@ func (m *loudMaker) peakDetect(x []float32, p []peak, d *detector, typ int) int6
 		cur = p[i].v
 	}
 	var dec int64
+	last, long := m.lastSample(d), int64(m.long)
 	for j := int64(0); j < n; j++ {
+		// ! A run of samples under the level a peak needs only counts and decays, so it is taken at once, up to
+		// ! the sample that decays the level or ends the track.
+		if p[0].v != floorPD {
+			thr := cur * k
+			if !(float64(cur) > floorPDd) {
+				thr = minPD
+			}
+			if x[j] < thr {
+				held := max(long-c, 0)
+				end := j + m.decayN - dec - 1
+				if held > 0 {
+					end = j + held + m.decayN - 1
+				}
+				end = min(end, n)
+				if last >= j {
+					end = min(end, last)
+				}
+				if s := below(x[j:max(end, j)], thr); s > 0 {
+					switch {
+					case held >= s:
+						dec = 0
+					case held > 0:
+						dec = s - held
+					default:
+						dec += s
+					}
+					c += s
+					j += s - 1
+					continue
+				}
+			}
+		}
 		c++
 		v := x[j]
 		switch {
@@ -184,7 +233,7 @@ func (m *loudMaker) peakDetect(x []float32, p []peak, d *detector, typ int) int6
 				cur = floorPD
 			}
 		}
-		if m.lastSample(n, j, d) {
+		if j == last {
 			if i < peakCap {
 				p[i].v, p[i].a = cur, c
 			}
@@ -216,10 +265,45 @@ func (m *loudMaker) peakDetect900(x []float32, p []peak, d *detector, typ int) i
 	}
 	var dec int64
 	var acc float32
+	last, long := m.lastSample(d), int64(m.long)
 	for j := int64(0); j < n; j++ {
+		// ! As in peakDetect. Samples under the threshold cannot matter to a later judgment, so acc can skip them.
+		thr := min900
+		if p[0].v900 != floorPD && cur > floor900 {
+			thr = cur * k
+		} else if p[0].v900 != floorPD {
+			thr = floor900
+		}
+		if x[j] < thr && acc < thr {
+			end := n
+			// ! The judged samples are those whose count is a multiple of 4; the ones past long add 4 to dec.
+			held := max(long/4-c/4, 0)
+			if p[0].v900 != floorPD {
+				left := m.decayN - dec
+				if held > 0 {
+					left = m.decayN
+				}
+				decay := (max(c, long)/4 + max((left+3)/4, 1)) * 4
+				end = min(end, j+decay-c-1)
+			}
+			if last >= j {
+				end = min(end, last)
+			}
+			if s := below(x[j:max(end, j)], thr); s > 0 {
+				if p[0].v900 != floorPD {
+					if held > 0 && (c+s)/4 > c/4 {
+						dec = 0
+					}
+					dec += max((c+s)/4-max(c, long)/4, 0) * 4
+				}
+				c += s
+				j += s - 1
+				continue
+			}
+		}
 		c++
 		v := fp.Fmaxnm32(x[j], acc)
-		if c&3 != 0 && !(m.blk > n && d.blocks*m.blk+j == m.total-1) {
+		if c&3 != 0 && !(m.blk > n && j == last) {
 			acc = v
 			continue
 		}
@@ -252,7 +336,7 @@ func (m *loudMaker) peakDetect900(x []float32, p []peak, d *detector, typ int) i
 			}
 		}
 		acc = 0
-		if m.lastSample(n, j, d) {
+		if j == last {
 			if i < peakCap {
 				p[i].v900 = nv
 			}
