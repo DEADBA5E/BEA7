@@ -8,18 +8,26 @@ import (
 
 	"github.com/DEADBA5E/CDB/cli"
 
+	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/internal/sysmem"
 	"github.com/DEADBA5E/DEADBEA7/library"
 )
 
-const (
-	EnvJobs = "DEADBEA7_JOBS"
+const EnvJobs = "DEADBEA7_JOBS"
 
-	jobCores = 3
-)
+// ! coresPerTrack is what one track's analysis keeps busy: measured for the go engine, assumed for the others.
+func coresPerTrack(engines []analyze.Backend) int {
+	for _, e := range engines {
+		if e != analyze.Go {
+			return 3
+		}
+	}
+	return 1
+}
 
-// ! limits share out the cores and memory: each track's analysis keeps about three cores busy, and on
-// ! most computers memory runs out before the cores do.
+// ! limits share out the cores and memory: a go engine track keeps little more than one core busy, so the
+// ! default is one track per core, fewer when half the free memory doesn't hold that many. The rekordbox and
+// ! ml engines keep the old allowance of three cores per track until they are measured.
 type limits struct {
 	jobs   int
 	memory int64
@@ -36,7 +44,7 @@ func memoryBudget() int64 {
 	return int64(min(sysmem.Available()/2, math.MaxInt64))
 }
 
-func limitsFor(flag int, env string, cores int, memory int64) (limits, error) {
+func limitsFor(flag int, env string, cores, coresPerTrack int, memory int64) (limits, error) {
 	l := limits{memory: max(memory, 0)}
 	switch {
 	case flag < 0:
@@ -50,7 +58,7 @@ func limitsFor(flag int, env string, cores int, memory int64) (limits, error) {
 		}
 		l.jobs = n
 	default:
-		l.jobs = cores / jobCores
+		l.jobs = cores / max(coresPerTrack, 1)
 		if l.memory > 0 {
 			l.jobs = min(l.jobs, int(l.memory/library.TrackMemory(0)))
 		}
