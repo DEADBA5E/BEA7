@@ -1,0 +1,11 @@
+{
+  "base": "fe9547c39e04aeb708b4b8a36c7951c90f52cf12",
+  "commit": "25da101ac6b02da00908c099a410f492711dfc92",
+  "cost_usd": 1.0452485999999999,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Speeds up the color, 3-band and mono waveforms with lockstep filter kernels, wider peak reductions and skipping of quiet runs in the peak detectors. By reading the code (no tests were run), I found the filter wiring, decay and last-sample handling equivalent to the old code for finite input, so it looks safe.",
+  "tree": "d5c97b641e79829c90a8d5482b3bd67bfddd6896",
+  "version": 1
+}
