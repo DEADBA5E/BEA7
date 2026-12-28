@@ -1,6 +1,7 @@
 package cue
 
 import (
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/bufpool"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/pcm"
 	"github.com/DEADBA5E/DEADBEA7/engines/go/beat/frontend"
 	"github.com/DEADBA5E/DEADBEA7/fp"
@@ -106,7 +107,7 @@ func resample22k(L, R []float32, sr int) ([]float32, int) {
 // ! through PcmReaderTemplate<Float2>::getStreamAt's int16 conversion.
 func Fed(x []float32) []float32 {
 	n := max(len(x)-1, 0)
-	out := make([]float32, n)
+	out := bufpool.GetF32(n)
 	for i, v := range x[:n] {
 		out[i] = float32(pcm.Sample(v))
 	}

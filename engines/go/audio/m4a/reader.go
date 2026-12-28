@@ -7,6 +7,7 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/alac"
+	"github.com/DEADBA5E/DEADBEA7/engines/go/audio/bufpool"
 )
 
 type Backend interface {
@@ -176,7 +177,7 @@ func DecodeFile(path string, be Backend) (*Decoded, error) {
 		r.sps[i] = f.Pos
 	}
 	total := info.Length
-	L, R := make([]float32, total), make([]float32, total)
+	L, R := bufpool.GetF32(total), bufpool.GetF32(total)
 	const block = 512
 	for p := 0; p < total; p += block {
 		e := min(p+block, total)

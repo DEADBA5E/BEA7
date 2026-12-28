@@ -71,7 +71,7 @@ GOMEMLIMIT how much memory to use.`,
 				fmt.Fprintln(a.err, "deadbea7: no rekordbox model weights (see RB_ASSETS): the go engine skips beats, key, phrases and cues")
 				*noBeats = true
 			}
-			l, err := limitsFor(*jobs, os.Getenv(EnvJobs), runtime.NumCPU(), memoryBudget())
+			l, err := limitsFor(*jobs, os.Getenv(EnvJobs), runtime.NumCPU(), coresPerTrack(engines), memoryBudget())
 			if err != nil {
 				return err
 			}

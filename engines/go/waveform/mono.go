@@ -71,7 +71,7 @@ func mono(in Input) (preview, tiny, detail []byte, err error) {
 	go func() { zoomDone <- z.run(l16, r16) }()
 
 	lm := newLoudMaker(in.SR, total)
-	filters := monoFilters(in.SR)
+	bank := monoBank(in.SR)
 	blk := int(lm.blk)
 	chunk := 128 * blk
 	mb := make([]float32, chunk)
@@ -87,15 +87,9 @@ func mono(in Input) (preview, tiny, detail []byte, err error) {
 		for i := range n {
 			mb[i] = float32((r[p+i] + l[p+i]) * 0x1p-16)
 		}
+		monoBands(&bank, mb[:n], bands[0][:n], bands[1][:n], bands[2][:n])
 		for g := range bands {
-			wg.Go(func() {
-				x := bands[g][:n]
-				filters[g](mb[:n], x)
-				for i := range x {
-					x[i] *= 32768
-				}
-				lm.detect(g, x, res[g][:nb])
-			})
+			wg.Go(func() { lm.detect(g, bands[g][:n], res[g][:nb]) })
 		}
 		wg.Wait()
 		for i := range n {
