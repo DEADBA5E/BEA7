@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
+	format "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
+	cdb "github.com/DEADBA5E/CDB/v2"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
 	"github.com/DEADBA5E/DEADBEA7/library"
@@ -193,6 +195,117 @@ func TestCompareAndUse(t *testing.T) {
 	t.Run("nothing-saved", func(t *testing.T) {
 		if code, _, stderr := run(t, "compare", music(t)); code != 1 || !strings.Contains(stderr, "no library yet") {
 			t.Errorf("exit %d, %s", code, stderr)
+		}
+	})
+}
+
+// ! sample copies CDB's 2.0 sample library, whose one track is Artist/Album/Track.mp3, imported from a device.
+func sample(t *testing.T) string {
+	t.Helper()
+	module, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}", "github.com/DEADBA5E/CDB").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(module)), "testdata", "samples", "v2.0.cdb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "old library.cdb")
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// ! keeps returns a check that the file's bytes stay the same.
+func keeps(t *testing.T, path string) func() {
+	t.Helper()
+	read := func() []byte {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	before := read()
+	return func() {
+		t.Helper()
+		if !bytes.Equal(before, read()) {
+			t.Error("the library changed")
+		}
+	}
+}
+
+func version(t *testing.T, path string) string {
+	t.Helper()
+	v, err := format.FileVersion(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v.String()
+}
+
+func TestOlderLibrary(t *testing.T) {
+	t.Run("read", func(t *testing.T) {
+		lib := sample(t)
+		unchanged := keeps(t, lib)
+		if code, out, stderr := run(t, "compare", "-all", lib); code != 0 || !strings.Contains(out, "123.45") {
+			t.Errorf("exit %d, stdout %q, stderr %q", code, out, stderr)
+		}
+		unchanged()
+		if code, _, stderr := run(t, "analyze", "-json", lib); code != 1 || !strings.Contains(stderr, filepath.Join("Artist", "Album", "Track.mp3")) {
+			t.Errorf("exit %d, stderr %q, want the library's track analyzed", code, stderr)
+		}
+		unchanged()
+	})
+	t.Run("write", func(t *testing.T) {
+		lib := sample(t)
+		unchanged := keeps(t, lib)
+		for name, args := range map[string][]string{
+			"analyze": {"analyze", lib}, "fill": {"analyze", "-fill", lib}, "force": {"analyze", "-force", lib}, "use": {"use", "rekordbox", lib},
+		} {
+			t.Run(name, func(t *testing.T) {
+				code, out, stderr := run(t, args...)
+				if code != 1 || out != "" || !strings.Contains(stderr, "library is CDB 2.0: run `cdb migrate '") || !strings.HasSuffix(stderr, "old library.cdb'`\n") {
+					t.Errorf("exit %d, stdout %q, stderr %q", code, out, stderr)
+				}
+				unchanged()
+			})
+		}
+	})
+	t.Run("migrate", func(t *testing.T) {
+		lib := sample(t)
+		writeMP3(t, filepath.Join(filepath.Dir(lib), "Artist", "Album", "Track.mp3"), "A")
+		if code, _, stderr := run(t, "analyze", "-fill", "-without-beats", "-migrate", lib); code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, stderr)
+		}
+		latest, err := cdb.Minor()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := version(t, lib); got != (format.Version{Major: cdb.Major, Minor: latest}).String() {
+			t.Errorf("CDB %s, want the latest", got)
+		}
+		db, err := cdb.OpenReadOnly(t.Context(), lib)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		var packed int
+		if err := db.QueryRowContext(t.Context(), "SELECT count(data_packed) FROM waveforms").Scan(&packed); err != nil || packed == 0 {
+			t.Errorf("%d packed waveforms, %v", packed, err)
+		}
+	})
+	t.Run("json", func(t *testing.T) {
+		if code, _, stderr := run(t, "analyze", "-json", "-migrate", sample(t)); code != 2 || !strings.Contains(stderr, "-json saves nothing") {
+			t.Errorf("exit %d, stderr %q", code, stderr)
+		}
+	})
+	t.Run("shell-arg", func(t *testing.T) {
+		for in, want := range map[string]string{"/a/b.cdb": "/a/b.cdb", "a b": "'a b'", "it's": `'it'\''s'`} {
+			if got := shellArg(in); got != want {
+				t.Errorf("shellArg(%q) = %s, want %s", in, got, want)
+			}
 		}
 	})
 }

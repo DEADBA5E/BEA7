@@ -2026,6 +2026,16 @@ github.com/DEADBA5E/DEADBEA7/internal/cli
       drifting
       said-once
       same
+  TestOlderLibrary
+    json
+    migrate
+    read
+    shell-arg
+    write
+      analyze
+      fill
+      force
+      use
   TestRun
     help
       command
@@ -2105,6 +2115,14 @@ github.com/DEADBA5E/DEADBEA7/library
   TestCompare
     changed-file
     copies
+    packed-waveforms
+      every row corrupt alike
+      one corrupt row
+      one raw row
+      packed
+      raw against packed
+      raw row that differs
+      wrong entry count
     same-tempo-other-beats
   TestFill
     anlz-tags

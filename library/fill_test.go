@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 	mflac "github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/frame"
@@ -50,6 +50,16 @@ func fillOne(t *testing.T, db *sql.DB, track string, r *analyze.Result, src Sour
 	if err := cdb.Validate(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// ! entries is a waveform's bytes, whether its row holds them packed or not.
+func entries(t *testing.T, w cdb.Waveform) []byte {
+	t.Helper()
+	data, err := cdb.WaveformData(w)
+	if err != nil || w.EntryCount == nil || w.EntryBytes == nil || int64(len(data)) != *w.EntryBytes**w.EntryCount {
+		t.Fatalf("waveform %d: %d bytes, %v", w.WaveformID, len(data), err)
+	}
+	return data
 }
 
 func missing(t *testing.T, db *sql.DB, beats bool) []string {
@@ -140,7 +150,7 @@ func TestFill(t *testing.T) {
 			t.Errorf("%d grids, %d cues, %d phrases, %d files; want 1, 1, 2 and some", len(after.BeatGrids), len(after.Cues), len(after.Phrases), len(after.AnalysisFiles))
 		}
 		if !slices.EqualFunc(after.Waveforms, before.Waveforms, func(x, y cdb.Waveform) bool {
-			return x.AnalysisUuid == y.AnalysisUuid && x.WaveformID == y.WaveformID && bytes.Equal(x.Data, y.Data)
+			return x.AnalysisUuid == y.AnalysisUuid && x.WaveformID == y.WaveformID && bytes.Equal(entries(t, x), entries(t, y))
 		}) {
 			t.Error("waveforms changed, want them kept")
 		}
@@ -512,7 +522,7 @@ func TestFillFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(waves) == 0 || !slices.EqualFunc(lib.Waveforms, waves, func(x, y cdb.Waveform) bool { return *x.Kind == *y.Kind && bytes.Equal(x.Data, y.Data) }) {
+		if len(waves) == 0 || !slices.EqualFunc(lib.Waveforms, waves, func(x, y cdb.Waveform) bool { return *x.Kind == *y.Kind && bytes.Equal(entries(t, x), entries(t, y)) }) {
 			t.Error("waveforms differ from the changed file's")
 		}
 	})

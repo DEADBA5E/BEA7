@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/DEADBEA7/analyze"
@@ -443,6 +443,93 @@ func TestCompare(t *testing.T) {
 		}
 		if d := got[0].Findings["go"].Differences(got[0].Findings["rekordbox"]); len(d) != 1 || d[0] != "beats" {
 			t.Errorf("differences %v, want beats", d)
+		}
+	})
+	t.Run("packed-waveforms", func(t *testing.T) {
+		r := result()
+		r.Tags.PWV7 = (&waveform.Result{BandDetail: make([]byte, 300)}).Tags()["PWV7"]
+		for _, provider := range []string{Provider, ProviderRekordbox} {
+			if err := Save(ctx, db, track.Uuid, r, Source{Provider: provider, Version: "1"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		differences := func(t *testing.T) string {
+			t.Helper()
+			got, err := Compare(ctx, db, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.Join(got[0].Findings["go"].Differences(got[0].Findings["rekordbox"]), " ")
+		}
+		unpack := func(t *testing.T, provider, kind string, change byte) {
+			t.Helper()
+			lib, err := cdb.Load(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			of := map[string]string{}
+			for _, a := range lib.Analyses {
+				if a.Version != nil {
+					of[a.Uuid] = *a.Provider
+				}
+			}
+			for _, w := range lib.Waveforms {
+				if of[w.AnalysisUuid] != provider || *w.Kind != kind {
+					continue
+				}
+				data, err := cdb.WaveformData(w)
+				if err != nil {
+					t.Fatal(err)
+				}
+				data[0] ^= change
+				if _, err := db.ExecContext(ctx, "UPDATE waveforms SET data=?, data_packed=NULL WHERE analysis_uuid=? AND waveform_id=?", data, w.AnalysisUuid, w.WaveformID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		rows := func(t *testing.T) (packed, raw int) {
+			t.Helper()
+			if err := db.QueryRowContext(ctx, "SELECT count(data_packed), count(data) FROM waveforms").Scan(&packed, &raw); err != nil {
+				t.Fatal(err)
+			}
+			return packed, raw
+		}
+		for _, c := range []struct {
+			change         byte
+			kind, name     string
+			packed, raw    int
+			provider, want string
+		}{
+			{name: "packed", packed: 4},
+			{kind: "PWAV", name: "one raw row", packed: 3, provider: ProviderRekordbox, raw: 1},
+			{kind: "PWV7", name: "raw against packed", packed: 2, provider: ProviderRekordbox, raw: 2},
+			{change: 1, kind: "PWAV", name: "raw row that differs", packed: 2, provider: ProviderRekordbox, raw: 2, want: "waveforms"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				if c.provider != "" {
+					unpack(t, c.provider, c.kind, c.change)
+				}
+				if packed, raw := rows(t); packed != c.packed || raw != c.raw {
+					t.Fatalf("%d packed and %d raw rows, want %d and %d", packed, raw, c.packed, c.raw)
+				}
+				if got := differences(t); got != c.want {
+					t.Errorf("differences %q, want %q", got, c.want)
+				}
+			})
+		}
+		for _, c := range []struct{ name, update string }{
+			{name: "wrong entry count", update: "entry_count=entry_count+1 WHERE data_packed IS NOT NULL"},
+			{name: "one corrupt row", update: "data_packed=x'00' WHERE data_packed IS NOT NULL AND kind='PWAV'"},
+			{name: "every row corrupt alike", update: "data=NULL, data_packed=x'00'"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				if _, err := db.ExecContext(ctx, "UPDATE waveforms SET "+c.update); err != nil {
+					t.Fatal(err)
+				}
+				if got := differences(t); got != "unreadable waveforms" {
+					t.Errorf("differences %q, want unreadable waveforms", got)
+				}
+			})
 		}
 	})
 	t.Run("changed-file", func(t *testing.T) {
