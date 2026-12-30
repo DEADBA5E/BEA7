@@ -64,20 +64,26 @@ func clampAbs32(v int32) int32 {
 // ! analyzeZV @10115b3d8: block peak of the mono int16, a 150 Hz Butterworth low-pass of it, and the
 // ! low-pass peak's share of the block peak in eighths as the colour.
 func (z *zoomMaker) analyze(l, r []int16) {
-	var hp int32
-	var lp int32
+	var hp, lp int32
+	b0, b1, b2, a1, a2 := z.b0, z.b1, z.b2, z.a1, z.a2
+	x2, x1 := z.x[0], z.x[1]
+	y2, y1 := z.y[0], z.y[1]
+	r = r[:len(l)]
 	for i := range l {
 		m := int16(fp.Fcvtzs32(float64((float64(r[i]) + float64(l[i])) * 0.5)))
 		hp = max(hp, clampAbs16(int32(m)))
-		y := float64(z.b0 * float64(m))
-		y = fp.FMA(z.b1, float64(z.x[1]), y)
-		y = fp.FMA(z.b2, float64(z.x[0]), y)
-		y = fp.Fmsub(z.y[1], z.a1, y)
-		y = fp.Fmsub(z.y[0], z.a2, y)
-		z.x[0], z.x[1] = z.x[1], m
-		z.y[0], z.y[1] = z.y[1], y
+		y := float64(b0 * float64(m))
+		y = fp.FMA(b1, float64(x1), y)
+		y = fp.FMA(b2, float64(x2), y)
+		y = fp.Fmsub(y1, a1, y)
+		y = fp.Fmsub(y2, a2, y)
+		x2, x1 = x1, m
+		y2, y1 = y1, y
 		lp = max(lp, clampAbs32(fp.Fcvtzs32(y)))
 	}
+	z.x[0], z.x[1] = x2, x1
+	z.y[0], z.y[1] = y2, y1
+	z.peak = max(z.peak, int16(hp))
 	e := zoomEntry{color: 7, height: int16(hp)}
 	if hp != 0 {
 		ratio := float64(int16(lp)) / float64(int16(hp))
@@ -123,9 +129,6 @@ func (z *zoomMaker) normalize() {
 }
 
 func (z *zoomMaker) run(l, r []int16) []byte {
-	for i := range l {
-		z.peak = max(z.peak, int16(clampAbs16(fp.Fcvtzs32(float64((float64(l[i])+float64(r[i]))*0.5)))))
-	}
 	for p := 0; p < len(l); p += z.blk {
 		e := min(p+z.blk, len(l))
 		z.analyze(l[p:e], r[p:e])

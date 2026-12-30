@@ -175,7 +175,7 @@ func fcvtpu32(x float64) uint32 {
 }
 
 type section struct {
-	bufs    [6][]float64
+	bufs    [5][]float64
 	c       *creator
 	filters []biquad
 	out     []int16
@@ -237,23 +237,18 @@ func mix(dst []float64, L, R []float32) {
 
 //go:generate go run ./gen
 
-// ! readWaveData's BandPassFilter::Operate calls; filters that don't feed each other run in lockstep in one loop
-// ! (buf1 is the app's scratch buffer and ends up holding the last filter written to it, buf5 is extra scratch).
+// ! readWaveData's BandPassFilter::Operate calls, as lockstep kernels. Only the outputs entry reads are stored.
 func (s *section) filter(n int) {
 	b := func(i int) []float64 { return s.bufs[i][:n] }
 	f := s.filters
 	switch s.stride {
 	case 6:
-		lanes4s(&f[0], &f[1], &f[3], &f[7], b(0), b(1), b(2), b(5), b(4))
-		lanes3(&f[2], &f[4], &f[8], b(2), b(2), b(5), b(5), b(4), b(4))
-		lanes1(&f[5], b(5), b(3))
-		lanes1(&f[6], b(3), b(3))
+		lanesPairs(&f[0], &f[1], &f[2], &f[7], &f[8], b(0), b(1), b(2), b(4))
+		lanesCascade(&f[3], &f[4], &f[5], &f[6], b(0), b(3))
 	case 5:
-		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
-		lanes1(&f[2], b(3), b(3))
+		lanesPair(&f[0], &f[3], &f[1], &f[2], b(0), b(2), b(4), b(3))
 	default:
-		lanes3s(&f[0], &f[3], &f[1], b(0), b(2), b(4), b(3))
-		lanes2(&f[4], &f[2], b(4), b(4), b(3), b(3))
+		lanesPairs(&f[0], &f[1], &f[2], &f[3], &f[4], b(0), b(2), b(3), b(4))
 	}
 }
 
@@ -274,18 +269,19 @@ func clip16(x float64) int16 {
 	return math.MaxInt16
 }
 
-// ! The maximum doesn't depend on the order, so four accumulators give the same result as one.
+// ! The reductions of an entry take each maximum on its own accumulators, branch-free: the values are finite, so
+// ! the order does not matter.
 func absMax(v []float64) float64 {
-	var m0, m1, m2, m3 float64
-	i := 0
-	for ; i+4 <= len(v); i += 4 {
-		w := v[i : i+4 : i+4]
+	var m0, m1, m2, m3, m4, m5, m6, m7 float64
+	for ; len(v) >= 8; v = v[8:] {
+		w := (*[8]float64)(v)
 		m0, m1, m2, m3 = maxAbs(m0, w[0]), maxAbs(m1, w[1]), maxAbs(m2, w[2]), maxAbs(m3, w[3])
+		m4, m5, m6, m7 = maxAbs(m4, w[4]), maxAbs(m5, w[5]), maxAbs(m6, w[6]), maxAbs(m7, w[7])
 	}
-	for ; i < len(v); i++ {
-		m0 = maxAbs(m0, v[i])
+	for _, x := range v {
+		m0 = maxAbs(m0, x)
 	}
-	return maxAbs(maxAbs(m0, m1), maxAbs(m2, m3))
+	return max(m0, m1, m2, m3, m4, m5, m6, m7)
 }
 
 func (s *section) entry(e []int16, start, count int) {
@@ -306,18 +302,13 @@ func (s *section) entry(e []int16, start, count int) {
 		return
 	}
 	b0, b1, b2, b3, b4 := seg(0), seg(1), seg(2), seg(3), seg(4)
-	hi, lo := -math.MaxFloat64, math.MaxFloat64
-	var p1, p2, p3, p4 float64
+	hi, lo := extremes(b0)
+	p1 := absMax(b1)
+	var p2, p3, p4 float64
 	var mid, high int
-	for k := range count {
-		v0, v2, v3, v4 := b0[k], b2[k], b3[k], b4[k]
-		if v0 > hi {
-			hi = v0
-		}
-		if v0 < lo {
-			lo = v0
-		}
-		p1 = maxAbs(p1, b1[k])
+	b3, b4 = b3[:len(b2)], b4[:len(b2)]
+	for k, v2 := range b2 {
+		v3, v4 := b3[k], b4[k]
 		p2, p3, p4 = maxAbs(p2, v2), maxAbs(p3, v3), maxAbs(p4, v4)
 		a, b, c := b2i(v2 < v3), b2i(v3 > v4), b2i(v2 < v4)
 		mid += a & b
@@ -341,24 +332,20 @@ func b2i(c bool) int {
 	return 0
 }
 
-func maxAbs(m, v float64) float64 {
-	if v = math.Abs(v); v > m {
-		return v
-	}
-	return m
-}
+func maxAbs(m, v float64) float64 { return max(m, math.Abs(v)) }
 
 func extremes(v []float64) (hi, lo float64) {
-	hi, lo = -math.MaxFloat64, math.MaxFloat64
-	for _, x := range v {
-		if x > hi {
-			hi = x
-		}
-		if x < lo {
-			lo = x
-		}
+	h0, h1, h2, h3 := -math.MaxFloat64, -math.MaxFloat64, -math.MaxFloat64, -math.MaxFloat64
+	l0, l1, l2, l3 := math.MaxFloat64, math.MaxFloat64, math.MaxFloat64, math.MaxFloat64
+	for ; len(v) >= 4; v = v[4:] {
+		w := (*[4]float64)(v)
+		h0, h1, h2, h3 = max(h0, w[0]), max(h1, w[1]), max(h2, w[2]), max(h3, w[3])
+		l0, l1, l2, l3 = min(l0, w[0]), min(l1, w[1]), min(l2, w[2]), min(l3, w[3])
 	}
-	return hi, lo
+	for _, x := range v {
+		h0, l0 = max(h0, x), min(l0, x)
+	}
+	return max(h0, h1, h2, h3), min(l0, l1, l2, l3)
 }
 
 type peakWindow struct {
